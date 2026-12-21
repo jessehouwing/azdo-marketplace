@@ -8,13 +8,17 @@
 # Required service connections:
 #   MarketplacePatConnection          - PAT marketplace service connection name (or resourceId GUID)
 #   MarketplaceAzureRmConnection       - Azure RM (OIDC) service connection
+#   WorkloadIdentityConnection         - Azure DevOps service connection using workload identity
+#                                        federation; its Entra identity must be a Contributor on the
+#                                        Marketplace publisher and allowed to install extensions in
+#                                        the organization
 #
 # Required variables:
 #   publisherId  - Marketplace publisher ID (default: jessehouwing-dev)
 #
 # Required parameters per run:
 #   vmImage        - Hosted agent image (ubuntu-latest/windows-latest)
-#   connectionType - PAT|AzureRM
+#   connectionType - PAT|AzureRM|WorkloadIdentity
 #   extensionId    - Fully qualified test extension id
 
 name: test-$(Date:yyyyMMdd)$(Rev:.r)
@@ -47,6 +51,10 @@ parameters:
   - name: marketplaceServiceConnectionName
     type: string
     default: ca702db9-f203-4430-82a7-02109ac28c33
+  # Azure DevOps service connection (workload identity federation with OpenID Connect).
+  - name: workloadIdentityConnection
+    type: string
+    default: 668f9063-d033-4963-acfa-7b362628bad5
 
 stages:
   - stage: Test
@@ -137,6 +145,7 @@ stages:
               connectionType: ${{ parameters.connectionType }}
               connectionNamePAT: ${{ parameters.marketplaceServiceConnectionName }}
               connectionNameAzureRm: ${{ parameters.azureRmConnection }}
+              connectionNameWorkloadIdentity: ${{ parameters.workloadIdentityConnection }}
               publisherId: ${{ parameters.publisherId }}
               extensionId: ${{ parameters.extensionId }}
               marketplaceVersionAction: Patch
@@ -183,6 +192,7 @@ stages:
               connectionType: ${{ parameters.connectionType }}
               connectionNamePAT: ${{ parameters.marketplaceServiceConnectionName }}
               connectionNameAzureRm: ${{ parameters.azureRmConnection }}
+              connectionNameWorkloadIdentity: ${{ parameters.workloadIdentityConnection }}
               use: vsix
               vsixFile: $(patch.vsixFile)
               noWaitValidation: true
@@ -195,6 +205,7 @@ stages:
               connectionType: ${{ parameters.connectionType }}
               connectionNamePAT: ${{ parameters.marketplaceServiceConnectionName }}
               connectionNameAzureRm: ${{ parameters.azureRmConnection }}
+              connectionNameWorkloadIdentity: ${{ parameters.workloadIdentityConnection }}
               vsixFile: $(publish.vsixFile)
 
           # --- Download the exact published bytes ---
@@ -206,6 +217,7 @@ stages:
               connectionType: ${{ parameters.connectionType }}
               connectionNamePAT: ${{ parameters.marketplaceServiceConnectionName }}
               connectionNameAzureRm: ${{ parameters.azureRmConnection }}
+              connectionNameWorkloadIdentity: ${{ parameters.workloadIdentityConnection }}
               publisherId: ${{ parameters.publisherId }}
               extensionId: ${{ parameters.extensionId }}
               version: $(queryVersion.proposedVersion)
@@ -243,6 +255,7 @@ stages:
               connectionType: ${{ parameters.connectionType }}
               connectionNamePAT: ${{ parameters.marketplaceServiceConnectionName }}
               connectionNameAzureRm: ${{ parameters.azureRmConnection }}
+              connectionNameWorkloadIdentity: ${{ parameters.workloadIdentityConnection }}
               vsixFile: $(download.vsixFile)
               accounts: ${{ parameters.organizationUrl }}
 
@@ -254,6 +267,7 @@ stages:
               connectionType: ${{ parameters.connectionType }}
               connectionNamePAT: ${{ parameters.marketplaceServiceConnectionName }}
               connectionNameAzureRm: ${{ parameters.azureRmConnection }}
+              connectionNameWorkloadIdentity: ${{ parameters.workloadIdentityConnection }}
               vsixFile: $(download.vsixFile)
               accounts: ${{ parameters.organizationUrl }}
 
@@ -265,6 +279,7 @@ stages:
               connectionType: ${{ parameters.connectionType }}
               connectionNamePAT: ${{ parameters.marketplaceServiceConnectionName }}
               connectionNameAzureRm: ${{ parameters.azureRmConnection }}
+              connectionNameWorkloadIdentity: ${{ parameters.workloadIdentityConnection }}
               publisherId: ${{ parameters.publisherId }}
               extensionId: ${{ parameters.extensionId }}
               vsixFile: $(download.vsixFile)
@@ -278,5 +293,6 @@ stages:
               connectionType: ${{ parameters.connectionType }}
               connectionNamePAT: ${{ parameters.marketplaceServiceConnectionName }}
               connectionNameAzureRm: ${{ parameters.azureRmConnection }}
+              connectionNameWorkloadIdentity: ${{ parameters.workloadIdentityConnection }}
               vsixFile: $(download.vsixFile)
               accounts: ${{ parameters.organizationUrl }}

@@ -520,10 +520,14 @@ jobs:
             connectionType: PAT
           - vmImage: ubuntu-latest
             connectionType: AzureRM
+          - vmImage: ubuntu-latest
+            connectionType: WorkloadIdentity
           - vmImage: windows-latest
             connectionType: PAT
           - vmImage: windows-latest
             connectionType: AzureRM
+          - vmImage: windows-latest
+            connectionType: WorkloadIdentity
     environment:
       name: 'publisher-jessehouwing'
       url: ${{ steps.run-azdo-pipeline.outputs.pipeline_run_url }}
@@ -609,6 +613,7 @@ jobs:
           switch ($env:TEST_CONNECTION_TYPE) {
             'PAT' { }
             'AzureRM' { }
+            'WorkloadIdentity' { }
             default { throw "Unsupported TEST_CONNECTION_TYPE: $($env:TEST_CONNECTION_TYPE)" }
           }
 
