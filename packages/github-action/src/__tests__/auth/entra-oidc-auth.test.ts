@@ -13,16 +13,16 @@ const execMock = {
 jest.unstable_mockModule('@actions/core', () => coreMock);
 jest.unstable_mockModule('@actions/exec', () => execMock);
 
-let getOidcAuth: (
+let getEntraOidcAuth: (
   serviceUrl: string | undefined,
   platform: IPlatformAdapter
 ) => Promise<AuthCredentials>;
 
-describe('GitHub OIDC Auth', () => {
+describe('Entra OIDC Auth', () => {
   let mockPlatform: jest.Mocked<IPlatformAdapter>;
 
   beforeAll(async () => {
-    ({ getOidcAuth } = await import('../../auth/oidc-auth.js'));
+    ({ getEntraOidcAuth } = await import('../../auth/entra-oidc-auth.js'));
   });
 
   beforeEach(() => {
@@ -64,7 +64,7 @@ describe('GitHub OIDC Auth', () => {
       return 0;
     });
 
-    const result = await getOidcAuth(undefined, mockPlatform);
+    const result = await getEntraOidcAuth(undefined, mockPlatform);
 
     expect(result).toEqual({
       authType: 'pat',
@@ -81,7 +81,7 @@ describe('GitHub OIDC Auth', () => {
       return 0;
     });
 
-    await getOidcAuth('https://custom.resource.com', mockPlatform);
+    await getEntraOidcAuth('https://custom.resource.com', mockPlatform);
 
     expect(execMock.exec).toHaveBeenCalledWith(
       'az',
@@ -103,7 +103,7 @@ describe('GitHub OIDC Auth', () => {
       return 1;
     });
 
-    await expect(getOidcAuth(undefined, mockPlatform)).rejects.toThrow(
+    await expect(getEntraOidcAuth(undefined, mockPlatform)).rejects.toThrow(
       'Azure CLI exited with code 1'
     );
   });
@@ -114,7 +114,7 @@ describe('GitHub OIDC Auth', () => {
       return 0;
     });
 
-    await expect(getOidcAuth(undefined, mockPlatform)).rejects.toThrow(
+    await expect(getEntraOidcAuth(undefined, mockPlatform)).rejects.toThrow(
       'No accessToken in Azure CLI response'
     );
   });
@@ -125,7 +125,7 @@ describe('GitHub OIDC Auth', () => {
       return 0;
     });
 
-    await getOidcAuth(undefined, mockPlatform);
+    await getEntraOidcAuth(undefined, mockPlatform);
 
     expect(coreMock.info).toHaveBeenCalledWith('Getting Azure AD token via Azure CLI...');
     expect(coreMock.info).toHaveBeenCalledWith(

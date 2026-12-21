@@ -28701,7 +28701,7 @@ function requireUndici () {
 var undiciExports = requireUndici();
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-var __awaiter$8 = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+var __awaiter$b = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
         function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
@@ -28777,8 +28777,8 @@ class HttpClientResponse {
         this.message = message;
     }
     readBody() {
-        return __awaiter$8(this, void 0, void 0, function* () {
-            return new Promise((resolve) => __awaiter$8(this, void 0, void 0, function* () {
+        return __awaiter$b(this, void 0, void 0, function* () {
+            return new Promise((resolve) => __awaiter$b(this, void 0, void 0, function* () {
                 let output = Buffer.alloc(0);
                 this.message.on('data', (chunk) => {
                     output = Buffer.concat([output, chunk]);
@@ -28790,8 +28790,8 @@ class HttpClientResponse {
         });
     }
     readBodyBuffer() {
-        return __awaiter$8(this, void 0, void 0, function* () {
-            return new Promise((resolve) => __awaiter$8(this, void 0, void 0, function* () {
+        return __awaiter$b(this, void 0, void 0, function* () {
+            return new Promise((resolve) => __awaiter$b(this, void 0, void 0, function* () {
                 const chunks = [];
                 this.message.on('data', (chunk) => {
                     chunks.push(chunk);
@@ -28842,42 +28842,42 @@ let HttpClient$1 = class HttpClient {
         }
     }
     options(requestUrl, additionalHeaders) {
-        return __awaiter$8(this, void 0, void 0, function* () {
+        return __awaiter$b(this, void 0, void 0, function* () {
             return this.request('OPTIONS', requestUrl, null, additionalHeaders || {});
         });
     }
     get(requestUrl, additionalHeaders) {
-        return __awaiter$8(this, void 0, void 0, function* () {
+        return __awaiter$b(this, void 0, void 0, function* () {
             return this.request('GET', requestUrl, null, additionalHeaders || {});
         });
     }
     del(requestUrl, additionalHeaders) {
-        return __awaiter$8(this, void 0, void 0, function* () {
+        return __awaiter$b(this, void 0, void 0, function* () {
             return this.request('DELETE', requestUrl, null, additionalHeaders || {});
         });
     }
     post(requestUrl, data, additionalHeaders) {
-        return __awaiter$8(this, void 0, void 0, function* () {
+        return __awaiter$b(this, void 0, void 0, function* () {
             return this.request('POST', requestUrl, data, additionalHeaders || {});
         });
     }
     patch(requestUrl, data, additionalHeaders) {
-        return __awaiter$8(this, void 0, void 0, function* () {
+        return __awaiter$b(this, void 0, void 0, function* () {
             return this.request('PATCH', requestUrl, data, additionalHeaders || {});
         });
     }
     put(requestUrl, data, additionalHeaders) {
-        return __awaiter$8(this, void 0, void 0, function* () {
+        return __awaiter$b(this, void 0, void 0, function* () {
             return this.request('PUT', requestUrl, data, additionalHeaders || {});
         });
     }
     head(requestUrl, additionalHeaders) {
-        return __awaiter$8(this, void 0, void 0, function* () {
+        return __awaiter$b(this, void 0, void 0, function* () {
             return this.request('HEAD', requestUrl, null, additionalHeaders || {});
         });
     }
     sendStream(verb, requestUrl, stream, additionalHeaders) {
-        return __awaiter$8(this, void 0, void 0, function* () {
+        return __awaiter$b(this, void 0, void 0, function* () {
             return this.request(verb, requestUrl, stream, additionalHeaders);
         });
     }
@@ -28886,14 +28886,14 @@ let HttpClient$1 = class HttpClient {
      * Be aware that not found returns a null.  Other errors (4xx, 5xx) reject the promise
      */
     getJson(requestUrl_1) {
-        return __awaiter$8(this, arguments, void 0, function* (requestUrl, additionalHeaders = {}) {
+        return __awaiter$b(this, arguments, void 0, function* (requestUrl, additionalHeaders = {}) {
             additionalHeaders[Headers.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers.Accept, MediaTypes.ApplicationJson);
             const res = yield this.get(requestUrl, additionalHeaders);
             return this._processResponse(res, this.requestOptions);
         });
     }
     postJson(requestUrl_1, obj_1) {
-        return __awaiter$8(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
+        return __awaiter$b(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
             const data = JSON.stringify(obj, null, 2);
             additionalHeaders[Headers.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers.Accept, MediaTypes.ApplicationJson);
             additionalHeaders[Headers.ContentType] =
@@ -28903,7 +28903,7 @@ let HttpClient$1 = class HttpClient {
         });
     }
     putJson(requestUrl_1, obj_1) {
-        return __awaiter$8(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
+        return __awaiter$b(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
             const data = JSON.stringify(obj, null, 2);
             additionalHeaders[Headers.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers.Accept, MediaTypes.ApplicationJson);
             additionalHeaders[Headers.ContentType] =
@@ -28913,7 +28913,7 @@ let HttpClient$1 = class HttpClient {
         });
     }
     patchJson(requestUrl_1, obj_1) {
-        return __awaiter$8(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
+        return __awaiter$b(this, arguments, void 0, function* (requestUrl, obj, additionalHeaders = {}) {
             const data = JSON.stringify(obj, null, 2);
             additionalHeaders[Headers.Accept] = this._getExistingOrDefaultHeader(additionalHeaders, Headers.Accept, MediaTypes.ApplicationJson);
             additionalHeaders[Headers.ContentType] =
@@ -28928,7 +28928,7 @@ let HttpClient$1 = class HttpClient {
      * Prefer get, del, post and patch
      */
     request(verb, requestUrl, data, headers) {
-        return __awaiter$8(this, void 0, void 0, function* () {
+        return __awaiter$b(this, void 0, void 0, function* () {
             if (this._disposed) {
                 throw new Error('Client has already been disposed.');
             }
@@ -29024,7 +29024,7 @@ let HttpClient$1 = class HttpClient {
      * @param data
      */
     requestRaw(info, data) {
-        return __awaiter$8(this, void 0, void 0, function* () {
+        return __awaiter$b(this, void 0, void 0, function* () {
             return new Promise((resolve, reject) => {
                 function callbackForResult(err, res) {
                     if (err) {
@@ -29305,15 +29305,15 @@ let HttpClient$1 = class HttpClient {
         return baseUserAgent;
     }
     _performExponentialBackoff(retryNumber) {
-        return __awaiter$8(this, void 0, void 0, function* () {
+        return __awaiter$b(this, void 0, void 0, function* () {
             retryNumber = Math.min(ExponentialBackoffCeiling, retryNumber);
             const ms = ExponentialBackoffTimeSlice * Math.pow(2, retryNumber);
             return new Promise(resolve => setTimeout(() => resolve(), ms));
         });
     }
     _processResponse(res, options) {
-        return __awaiter$8(this, void 0, void 0, function* () {
-            return new Promise((resolve, reject) => __awaiter$8(this, void 0, void 0, function* () {
+        return __awaiter$b(this, void 0, void 0, function* () {
+            return new Promise((resolve, reject) => __awaiter$b(this, void 0, void 0, function* () {
                 const statusCode = res.message.statusCode || 0;
                 const response = {
                     statusCode,
@@ -29379,7 +29379,7 @@ let HttpClient$1 = class HttpClient {
 };
 const lowercaseKeys = (obj) => Object.keys(obj).reduce((c, k) => ((c[k.toLowerCase()] = obj[k]), c), {});
 
-(this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+var __awaiter$a = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
         function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
@@ -29388,8 +29388,30 @@ const lowercaseKeys = (obj) => Object.keys(obj).reduce((c, k) => ((c[k.toLowerCa
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
+class BearerCredentialHandler {
+    constructor(token) {
+        this.token = token;
+    }
+    // currently implements pre-authorization
+    // TODO: support preAuth = false where it hooks on 401
+    prepareRequest(options) {
+        if (!options.headers) {
+            throw Error('The request has no headers');
+        }
+        options.headers['Authorization'] = `Bearer ${this.token}`;
+    }
+    // This handler cannot handle 401
+    canHandleAuthentication() {
+        return false;
+    }
+    handleAuthentication() {
+        return __awaiter$a(this, void 0, void 0, function* () {
+            throw new Error('not implemented');
+        });
+    }
+}
 
-(this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+var __awaiter$9 = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
         function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
@@ -29398,6 +29420,66 @@ const lowercaseKeys = (obj) => Object.keys(obj).reduce((c, k) => ((c[k.toLowerCa
         step((generator = generator.apply(thisArg, _arguments || [])).next());
     });
 };
+class OidcClient {
+    static createHttpClient(allowRetry = true, maxRetry = 10) {
+        const requestOptions = {
+            allowRetries: allowRetry,
+            maxRetries: maxRetry
+        };
+        return new HttpClient$1('actions/oidc-client', [new BearerCredentialHandler(OidcClient.getRequestToken())], requestOptions);
+    }
+    static getRequestToken() {
+        const token = process.env['ACTIONS_ID_TOKEN_REQUEST_TOKEN'];
+        if (!token) {
+            throw new Error('Unable to get ACTIONS_ID_TOKEN_REQUEST_TOKEN env variable');
+        }
+        return token;
+    }
+    static getIDTokenUrl() {
+        const runtimeUrl = process.env['ACTIONS_ID_TOKEN_REQUEST_URL'];
+        if (!runtimeUrl) {
+            throw new Error('Unable to get ACTIONS_ID_TOKEN_REQUEST_URL env variable');
+        }
+        return runtimeUrl;
+    }
+    static getCall(id_token_url) {
+        return __awaiter$9(this, void 0, void 0, function* () {
+            var _a;
+            const httpclient = OidcClient.createHttpClient();
+            const res = yield httpclient
+                .getJson(id_token_url)
+                .catch(error => {
+                throw new Error(`Failed to get ID Token. \n 
+        Error Code : ${error.statusCode}\n 
+        Error Message: ${error.message}`);
+            });
+            const id_token = (_a = res.result) === null || _a === void 0 ? void 0 : _a.value;
+            if (!id_token) {
+                throw new Error('Response json body do not have ID Token field');
+            }
+            return id_token;
+        });
+    }
+    static getIDToken(audience) {
+        return __awaiter$9(this, void 0, void 0, function* () {
+            try {
+                // New ID Token is requested from action service
+                let id_token_url = OidcClient.getIDTokenUrl();
+                if (audience) {
+                    const encodedAudience = encodeURIComponent(audience);
+                    id_token_url = `${id_token_url}&audience=${encodedAudience}`;
+                }
+                debug(`ID token url is ${id_token_url}`);
+                const id_token = yield OidcClient.getCall(id_token_url);
+                setSecret(id_token);
+                return id_token;
+            }
+            catch (error) {
+                throw new Error(`Error message: ${error.message}`);
+            }
+        });
+    }
+}
 
 (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
@@ -29410,7 +29492,7 @@ const lowercaseKeys = (obj) => Object.keys(obj).reduce((c, k) => ((c[k.toLowerCa
 };
 const { access, appendFile, writeFile } = promises;
 
-var __awaiter$7 = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+var __awaiter$8 = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
         function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
@@ -29434,7 +29516,7 @@ const IS_WINDOWS$6 = process.platform === 'win32';
  * backslash to all junction results on Windows.
  */
 function readlink(fsPath) {
-    return __awaiter$7(this, void 0, void 0, function* () {
+    return __awaiter$8(this, void 0, void 0, function* () {
         const result = yield fs.promises.readlink(fsPath);
         // On Windows, restore Node 20 behavior: add trailing backslash to all results
         // since junctions on Windows are always directory links
@@ -29446,7 +29528,7 @@ function readlink(fsPath) {
 }
 fs.constants.O_RDONLY;
 function exists(fsPath) {
-    return __awaiter$7(this, void 0, void 0, function* () {
+    return __awaiter$8(this, void 0, void 0, function* () {
         try {
             yield stat(fsPath);
         }
@@ -29481,7 +29563,7 @@ function isRooted(p) {
  * @return if file exists and is executable, returns the file path. otherwise empty string.
  */
 function tryGetExecutablePath(filePath, extensions) {
-    return __awaiter$7(this, void 0, void 0, function* () {
+    return __awaiter$8(this, void 0, void 0, function* () {
         let stats = undefined;
         try {
             // test file exists
@@ -29574,7 +29656,7 @@ function isUnixExecutable(stats) {
             stats.uid === process.getuid()));
 }
 
-var __awaiter$6 = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+var __awaiter$7 = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
         function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
@@ -29592,7 +29674,7 @@ var __awaiter$6 = (this && this.__awaiter) || function (thisArg, _arguments, P, 
  * @param     options   optional. See CopyOptions.
  */
 function cp(source_1, dest_1) {
-    return __awaiter$6(this, arguments, void 0, function* (source, dest, options = {}) {
+    return __awaiter$7(this, arguments, void 0, function* (source, dest, options = {}) {
         const { force, recursive, copySourceDirectory } = readCopyOptions(options);
         const destStat = (yield exists(dest)) ? yield stat(dest) : null;
         // Dest is an existing file, but not forcing
@@ -29630,7 +29712,7 @@ function cp(source_1, dest_1) {
  * @param inputPath path to remove
  */
 function rmRF(inputPath) {
-    return __awaiter$6(this, void 0, void 0, function* () {
+    return __awaiter$7(this, void 0, void 0, function* () {
         if (IS_WINDOWS$6) {
             // Check for invalid characters
             // https://docs.microsoft.com/en-us/windows/win32/fileio/naming-a-file
@@ -29660,7 +29742,7 @@ function rmRF(inputPath) {
  * @returns Promise<void>
  */
 function mkdirP(fsPath) {
-    return __awaiter$6(this, void 0, void 0, function* () {
+    return __awaiter$7(this, void 0, void 0, function* () {
         ok(fsPath, 'a path argument must be provided');
         yield mkdir(fsPath, { recursive: true });
     });
@@ -29674,7 +29756,7 @@ function mkdirP(fsPath) {
  * @returns   Promise<string>   path to tool
  */
 function which(tool, check) {
-    return __awaiter$6(this, void 0, void 0, function* () {
+    return __awaiter$7(this, void 0, void 0, function* () {
         if (!tool) {
             throw new Error("parameter 'tool' is required");
         }
@@ -29704,7 +29786,7 @@ function which(tool, check) {
  * @returns   Promise<string[]>  the paths of the tool
  */
 function findInPath(tool) {
-    return __awaiter$6(this, void 0, void 0, function* () {
+    return __awaiter$7(this, void 0, void 0, function* () {
         if (!tool) {
             throw new Error("parameter 'tool' is required");
         }
@@ -29763,7 +29845,7 @@ function readCopyOptions(options) {
     return { force, recursive, copySourceDirectory };
 }
 function cpDirRecursive(sourceDir, destDir, currentDepth, force) {
-    return __awaiter$6(this, void 0, void 0, function* () {
+    return __awaiter$7(this, void 0, void 0, function* () {
         // Ensure there is not a run away recursive copy
         if (currentDepth >= 255)
             return;
@@ -29788,7 +29870,7 @@ function cpDirRecursive(sourceDir, destDir, currentDepth, force) {
 }
 // Buffered file copy
 function copyFile(srcFile, destFile, force) {
-    return __awaiter$6(this, void 0, void 0, function* () {
+    return __awaiter$7(this, void 0, void 0, function* () {
         if ((yield lstat(srcFile)).isSymbolicLink()) {
             // unlink/re-link it
             try {
@@ -29813,7 +29895,7 @@ function copyFile(srcFile, destFile, force) {
     });
 }
 
-var __awaiter$5 = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+var __awaiter$6 = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
         function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
@@ -30161,7 +30243,7 @@ class ToolRunner extends require$$4.EventEmitter {
      * @returns   number
      */
     exec() {
-        return __awaiter$5(this, void 0, void 0, function* () {
+        return __awaiter$6(this, void 0, void 0, function* () {
             // root the tool path if it is unrooted and contains relative pathing
             if (!isRooted(this.toolPath) &&
                 (this.toolPath.includes('/') ||
@@ -30172,7 +30254,7 @@ class ToolRunner extends require$$4.EventEmitter {
             // if the tool is only a file name, then resolve it from the PATH
             // otherwise verify it exists (add extension on Windows if necessary)
             this.toolPath = yield which(this.toolPath, true);
-            return new Promise((resolve, reject) => __awaiter$5(this, void 0, void 0, function* () {
+            return new Promise((resolve, reject) => __awaiter$6(this, void 0, void 0, function* () {
                 this._debug(`exec tool: ${this.toolPath}`);
                 this._debug('arguments:');
                 for (const arg of this.args) {
@@ -30393,7 +30475,7 @@ class ExecState extends require$$4.EventEmitter {
     }
 }
 
-var __awaiter$4 = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+var __awaiter$5 = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
         function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
@@ -30413,7 +30495,7 @@ var __awaiter$4 = (this && this.__awaiter) || function (thisArg, _arguments, P, 
  * @returns   Promise<number>    exit code
  */
 function exec(commandLine, args, options) {
-    return __awaiter$4(this, void 0, void 0, function* () {
+    return __awaiter$5(this, void 0, void 0, function* () {
         const commandArgs = argStringToArray(commandLine);
         if (commandArgs.length === 0) {
             throw new Error(`Parameter 'commandLine' cannot be null or empty.`);
@@ -30438,7 +30520,7 @@ function exec(commandLine, args, options) {
 os__default.platform();
 os__default.arch();
 
-(this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
+var __awaiter$4 = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
         function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
@@ -30616,6 +30698,11 @@ function warning(message, properties = {}) {
  */
 function info(message) {
     process.stdout.write(message + os.EOL);
+}
+function getIDToken(aud) {
+    return __awaiter$4(this, void 0, void 0, function* () {
+        return yield OidcClient.getIDToken(aud);
+    });
 }
 
 /**
@@ -30995,6 +31082,68 @@ class ArgBuilder {
     build() {
         return [...this.args];
     }
+}
+
+function getDefinedString(value) {
+    if (typeof value !== 'string') {
+        return undefined;
+    }
+    const normalized = value.trim();
+    return normalized.length > 0 ? normalized : undefined;
+}
+async function readOverrides(overridesFile, platform) {
+    if (!(await platform.fileExists(overridesFile))) {
+        return {};
+    }
+    let parsed;
+    try {
+        const content = (await readFile(overridesFile)).toString('utf8').trim();
+        parsed = content.length > 0 ? JSON.parse(content) : {};
+    }
+    catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const wrappedError = new Error(`Failed to read overrides file '${overridesFile}': ${message}`);
+        wrappedError.cause = error;
+        throw wrappedError;
+    }
+    return {
+        publisherId: getDefinedString(parsed.publisher),
+        extensionId: getDefinedString(parsed.id),
+        extensionVersion: getDefinedString(parsed.version),
+    };
+}
+async function resolveTaskUpdateOptionPrecedence(options) {
+    const manifest = await options.reader.readExtensionManifest();
+    const resolved = {
+        publisherId: getDefinedString(manifest.publisher),
+        extensionId: getDefinedString(manifest.id),
+        extensionVersion: getDefinedString(manifest.version),
+    };
+    if (options.overridesFile) {
+        const overrides = await readOverrides(options.overridesFile, options.platform);
+        if (overrides.publisherId) {
+            resolved.publisherId = overrides.publisherId;
+        }
+        if (overrides.extensionId) {
+            resolved.extensionId = overrides.extensionId;
+        }
+        if (overrides.extensionVersion) {
+            resolved.extensionVersion = overrides.extensionVersion;
+        }
+    }
+    const inputPublisherId = getDefinedString(options.publisherId);
+    const inputExtensionId = getDefinedString(options.extensionId);
+    const inputExtensionVersion = getDefinedString(options.extensionVersion);
+    if (inputPublisherId) {
+        resolved.publisherId = inputPublisherId;
+    }
+    if (inputExtensionId) {
+        resolved.extensionId = inputExtensionId;
+    }
+    if (inputExtensionVersion) {
+        resolved.extensionVersion = inputExtensionVersion;
+    }
+    return resolved;
 }
 
 /**
@@ -33309,6 +33458,48 @@ var vsixReader = /*#__PURE__*/Object.freeze({
     VsixReader: VsixReader
 });
 
+/**
+ * Resolve which publisher an operation will act on when no publisher was specified explicitly.
+ * Used by authentication that must request a publisher-scoped credential before any command runs.
+ *
+ * @returns The publisher, or undefined when no supplied source identifies one
+ */
+async function resolvePublisherId(options, platform) {
+    if (options.vsixFile) {
+        platform.debug(`Reading publisher from VSIX: ${options.vsixFile}`);
+        const reader = await VsixReader.open(options.vsixFile);
+        try {
+            const { publisher } = await reader.getMetadata();
+            if (publisher) {
+                return publisher;
+            }
+        }
+        finally {
+            await reader.close();
+        }
+    }
+    if (options.manifestGlobs !== undefined) {
+        const rootFolder = options.rootFolder ?? cwd();
+        platform.debug(`Reading publisher from manifest (rootFolder: ${rootFolder}, globs: ${options.manifestGlobs.join(', ') || 'vss-extension.json'}).`);
+        const reader = new FilesystemManifestReader({
+            rootFolder,
+            manifestGlobs: options.manifestGlobs.length > 0 ? options.manifestGlobs : undefined,
+            platform,
+        });
+        try {
+            const resolved = await resolveTaskUpdateOptionPrecedence({
+                reader,
+                platform,
+                overridesFile: options.overridesFile,
+            });
+            return resolved.publisherId;
+        }
+        finally {
+            await reader.close();
+        }
+    }
+    return undefined;
+}
 async function resolveExtensionIdentity(options, platform, operationName) {
     let publisherId = options.publisherId;
     let extensionId = options.extensionId;
@@ -43478,68 +43669,6 @@ var vsixWriter = /*#__PURE__*/Object.freeze({
     __proto__: null,
     VsixWriter: VsixWriter
 });
-
-function getDefinedString(value) {
-    if (typeof value !== 'string') {
-        return undefined;
-    }
-    const normalized = value.trim();
-    return normalized.length > 0 ? normalized : undefined;
-}
-async function readOverrides(overridesFile, platform) {
-    if (!(await platform.fileExists(overridesFile))) {
-        return {};
-    }
-    let parsed;
-    try {
-        const content = (await readFile(overridesFile)).toString('utf8').trim();
-        parsed = content.length > 0 ? JSON.parse(content) : {};
-    }
-    catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        const wrappedError = new Error(`Failed to read overrides file '${overridesFile}': ${message}`);
-        wrappedError.cause = error;
-        throw wrappedError;
-    }
-    return {
-        publisherId: getDefinedString(parsed.publisher),
-        extensionId: getDefinedString(parsed.id),
-        extensionVersion: getDefinedString(parsed.version),
-    };
-}
-async function resolveTaskUpdateOptionPrecedence(options) {
-    const manifest = await options.reader.readExtensionManifest();
-    const resolved = {
-        publisherId: getDefinedString(manifest.publisher),
-        extensionId: getDefinedString(manifest.id),
-        extensionVersion: getDefinedString(manifest.version),
-    };
-    if (options.overridesFile) {
-        const overrides = await readOverrides(options.overridesFile, options.platform);
-        if (overrides.publisherId) {
-            resolved.publisherId = overrides.publisherId;
-        }
-        if (overrides.extensionId) {
-            resolved.extensionId = overrides.extensionId;
-        }
-        if (overrides.extensionVersion) {
-            resolved.extensionVersion = overrides.extensionVersion;
-        }
-    }
-    const inputPublisherId = getDefinedString(options.publisherId);
-    const inputExtensionId = getDefinedString(options.extensionId);
-    const inputExtensionVersion = getDefinedString(options.extensionVersion);
-    if (inputPublisherId) {
-        resolved.publisherId = inputPublisherId;
-    }
-    if (inputExtensionId) {
-        resolved.extensionId = inputExtensionId;
-    }
-    if (inputExtensionVersion) {
-        resolved.extensionVersion = inputExtensionVersion;
-    }
-    return resolved;
-}
 
 /**
  * Package command - Creates a .vsix file from extension manifest
@@ -120378,6 +120507,186 @@ async function waitForInstallation(options, auth, platform) {
     };
 }
 
+const MARKETPLACE_URL = 'https://marketplace.visualstudio.com';
+const MARKETPLACE_AUDIENCE = 'marketplace.visualstudio.com';
+const TOKEN_EXCHANGE_URL = `${MARKETPLACE_URL}/_apis/gallery/token?api-version=7.2-preview.1`;
+const TOKEN_EXCHANGE_TIMEOUT_MS = 30_000;
+const MAX_ERROR_DETAIL_LENGTH = 300;
+/**
+ * Mint a short-lived Visual Studio Marketplace credential from the GitHub Actions OIDC identity
+ * of the running job. No Microsoft Entra app registration, azure/login or Azure CLI is involved.
+ *
+ * This mirrors `VsixPublisher.exe publish -oidc` (Marketplace "trusted publishing"):
+ *
+ * 1. Request the job's OIDC token with audience `marketplace.visualstudio.com`.
+ * 2. POST it to the Marketplace as `Authorization: FederatedToken <token>` together with the
+ *    publisher name. The Marketplace checks it against the publisher's Trusted Publishing policy
+ *    (repository, workflow file and optional environment) and answers with a credential that
+ *    expires after about 15 minutes.
+ * 3. That credential is used like a PAT, so it is returned as `authType: 'pat'` and reaches
+ *    tfx-cli through `--auth-type pat --token`.
+ *
+ * Requirements:
+ * - `permissions: id-token: write` on the job
+ * - A Trusted Publishing policy on the Marketplace publisher for this repository and workflow
+ *
+ * Scope: the trust policy lives on the Marketplace publisher, not on an Azure DevOps organization
+ * or service connection, so the credential is only valid for Marketplace operations. It cannot
+ * authenticate against Azure DevOps organizations (dev.azure.com), unlike a Microsoft Entra token.
+ *
+ * The token exchange endpoint is the one VsixPublisher uses; Microsoft does not document it as
+ * a stable public API.
+ *
+ * @param publisherId - Marketplace publisher to request a credential for
+ * @param serviceUrl - Optional service URL; only the public Marketplace is accepted
+ * @param platform - Platform adapter for secret masking
+ */
+async function getActionsOidcAuth(publisherId, serviceUrl, platform) {
+    if (!publisherId) {
+        throw new Error("A publisher ID is required for 'actions-oidc' authentication");
+    }
+    assertPublicMarketplace(serviceUrl);
+    const oidcToken = await requestGitHubOidcToken(platform);
+    info(`Exchanging the GitHub OIDC token for a Marketplace credential for publisher '${publisherId}'...`);
+    const credential = await exchangeForMarketplaceCredential(oidcToken, publisherId, platform);
+    info('Successfully obtained a short-lived Marketplace credential (valid for about 15 minutes)');
+    return {
+        authType: 'pat',
+        serviceUrl: MARKETPLACE_URL,
+        token: credential,
+    };
+}
+/**
+ * The GitHub OIDC token and the credential are only ever sent to the public Marketplace, so a
+ * custom service URL would let a misconfiguration (or an untrusted input) redirect them elsewhere.
+ */
+function assertPublicMarketplace(serviceUrl) {
+    if (!serviceUrl) {
+        return;
+    }
+    let url;
+    try {
+        url = new URL(serviceUrl);
+    }
+    catch {
+        // Reported below with the same guidance
+    }
+    const isPublicMarketplace = url !== undefined &&
+        url.origin === MARKETPLACE_URL &&
+        !url.username &&
+        !url.password &&
+        url.pathname === '/' &&
+        !url.search &&
+        !url.hash;
+    if (!isPublicMarketplace) {
+        throw new Error(`auth-type 'actions-oidc' only works with the public Visual Studio Marketplace (${MARKETPLACE_URL}): ` +
+            'its credential is issued by the Marketplace for a publisher and is not valid for Azure DevOps ' +
+            "organizations or servers. Remove the 'service-url' input or use a different auth-type.");
+    }
+}
+async function requestGitHubOidcToken(platform) {
+    const missing = ['ACTIONS_ID_TOKEN_REQUEST_URL', 'ACTIONS_ID_TOKEN_REQUEST_TOKEN'].filter((name) => !process.env[name]);
+    if (missing.length > 0) {
+        throw new Error(`GitHub Actions did not provide an OIDC token (missing ${missing.join(' and ')}). ` +
+            "Add 'permissions: id-token: write' to the job that runs this action.");
+    }
+    info(`Requesting a GitHub Actions OIDC token for audience '${MARKETPLACE_AUDIENCE}'...`);
+    let oidcToken;
+    try {
+        oidcToken = await getIDToken(MARKETPLACE_AUDIENCE);
+    }
+    catch (error) {
+        throw wrapError(`Failed to request a GitHub Actions OIDC token for audience '${MARKETPLACE_AUDIENCE}': ${errorMessage(error)}`, error);
+    }
+    // core.getIDToken already masks the token; this keeps the adapter's masking authoritative too
+    platform.setSecret(oidcToken);
+    return oidcToken;
+}
+async function exchangeForMarketplaceCredential(oidcToken, publisherId, platform) {
+    let response;
+    let body;
+    try {
+        response = await fetch(TOKEN_EXCHANGE_URL, {
+            method: 'POST',
+            headers: {
+                Authorization: `FederatedToken ${oidcToken}`,
+                'Content-Type': 'application/json',
+                Accept: 'application/json',
+            },
+            body: JSON.stringify({ publisherName: publisherId }),
+            signal: AbortSignal.timeout(TOKEN_EXCHANGE_TIMEOUT_MS),
+        });
+        body = await response.text();
+    }
+    catch (error) {
+        throw wrapError(`Could not reach the Visual Studio Marketplace to exchange the GitHub OIDC token: ${errorMessage(error)}`, error);
+    }
+    if (!response.ok) {
+        throw new Error(describeExchangeFailure(response.status, body, publisherId));
+    }
+    const credential = readCredential(body);
+    if (!credential) {
+        throw new Error('The Visual Studio Marketplace token exchange response did not contain a credential.');
+    }
+    // Mask before the credential can reach any log or error message
+    setSecret(credential);
+    platform.setSecret(credential);
+    return credential;
+}
+function readCredential(body) {
+    try {
+        // Visual Studio services sometimes prefix their JSON with a byte order mark
+        const parsed = JSON.parse(body.replace(/^\uFEFF/, ''));
+        return typeof parsed?.credential === 'string' && parsed.credential.length > 0
+            ? parsed.credential
+            : undefined;
+    }
+    catch {
+        return undefined;
+    }
+}
+function describeExchangeFailure(status, body, publisherId) {
+    const detail = summarizeResponseBody(body);
+    let message = `The Visual Studio Marketplace rejected the GitHub OIDC token exchange for publisher '${publisherId}' ` +
+        `(HTTP ${status})${detail ? `: ${detail}` : ''}`;
+    if (status === 404) {
+        message += `\n\nCheck that '${publisherId}' is the ID of an existing Marketplace publisher (its ID, not its display name).`;
+    }
+    else if (status >= 400 && status < 500) {
+        const workflowRef = process.env.GITHUB_WORKFLOW_REF || process.env.GITHUB_REPOSITORY;
+        message +=
+            `\n\nMake sure publisher '${publisherId}' has a Trusted Publishing policy that matches this job` +
+                `${workflowRef ? ` (${workflowRef})` : ''}: the exact repository owner, repository name, workflow file name ` +
+                'and, if the job uses one, the environment name. Private repositories must run the workflow ' +
+                'within 48 hours of creating the policy to activate it.';
+    }
+    return message;
+}
+function summarizeResponseBody(body) {
+    let text = body.replace(/^\uFEFF/, '').trim();
+    try {
+        const parsed = JSON.parse(text);
+        if (typeof parsed?.message === 'string') {
+            text = parsed.message;
+        }
+    }
+    catch {
+        // Not JSON; use the raw text
+    }
+    text = text.replace(/\s+/g, ' ').trim();
+    return text.length > MAX_ERROR_DETAIL_LENGTH
+        ? `${text.slice(0, MAX_ERROR_DETAIL_LENGTH)}...`
+        : text;
+}
+function errorMessage(error) {
+    return error instanceof Error ? error.message : String(error);
+}
+function wrapError(message, cause) {
+    const wrapped = new Error(message);
+    wrapped.cause = cause;
+    return wrapped;
+}
+
 /**
  * Get basic authentication from GitHub Actions inputs
  */
@@ -120403,7 +120712,10 @@ async function getBasicAuth(username, token, serviceUrl, platform) {
 }
 
 /**
- * Get Azure AD token via Azure CLI for marketplace authentication
+ * Get Azure AD (Microsoft Entra) token via Azure CLI for marketplace authentication
+ *
+ * For direct GitHub Actions to Marketplace authentication without Entra, see
+ * `actions-oidc-auth.ts`.
  *
  * This approach requires the azure/login action to be run first with OIDC federation.
  * The azure/login action handles:
@@ -120435,7 +120747,7 @@ async function getBasicAuth(username, token, serviceUrl, platform) {
  * @param resource - The Azure resource to get token for (defaults to marketplace)
  * @param platform - Platform adapter for secret masking
  */
-async function getOidcAuth(serviceUrl, platform) {
+async function getEntraOidcAuth(serviceUrl, platform) {
     // Determine the resource URL to request token for
     // If custom service URL is provided, use it as the token resource
     const tokenResource = serviceUrl || 'https://marketplace.visualstudio.com';
@@ -120527,7 +120839,14 @@ async function getAuth(authType, platform, options) {
             }
             return getBasicAuth(options.username, options.token, finalServiceUrl, platform);
         case 'oidc':
-            return getOidcAuth(finalServiceUrl, platform);
+        case 'entra-oidc':
+            return getEntraOidcAuth(finalServiceUrl, platform);
+        case 'actions-oidc':
+            if (!options.publisherId) {
+                throw new Error("A publisher ID is required for 'actions-oidc' authentication. " +
+                    "Set the 'publisher-id' input.");
+            }
+            return getActionsOidcAuth(options.publisherId, finalServiceUrl, platform);
         default:
             throw new Error(`Unsupported auth type: ${String(authType)}`);
     }
@@ -127259,6 +127578,57 @@ async function validateSingleFileInputs(platform, inputs) {
         }
     }
 }
+/**
+ * Determine which publisher to request an `actions-oidc` credential for.
+ *
+ * The credential is scoped to one publisher and has to be requested before any command runs, so
+ * the publisher is taken from `publisher-id` or, like the commands themselves do, from the VSIX
+ * or manifest the operation works on.
+ */
+async function resolveActionsOidcPublisherId(platform, operation) {
+    if (operation === 'install' || operation === 'wait-for-installation') {
+        throw new Error(`auth-type 'actions-oidc' cannot be used with '${operation}': its trust policy lives on the ` +
+            'Marketplace publisher and only yields a Marketplace credential, while this operation talks to ' +
+            "Azure DevOps organizations. Use auth-type 'entra-oidc' or 'pat' for this step instead.");
+    }
+    if (platform.getInput('token')) {
+        platform.warning("The 'token' input is ignored when auth-type is 'actions-oidc'.");
+    }
+    let publisherId = platform.getInput('publisher-id');
+    if (!publisherId) {
+        const rootFolder = platform.getInput('working-directory') || undefined;
+        const manifestGlobs = platform.getDelimitedInput('manifest-file', '\n');
+        if (operation === 'publish' || operation === 'query-version') {
+            if ((platform.getInput('use') || 'manifest') === 'vsix') {
+                publisherId = await resolvePublisherId({
+                    vsixFile: await resolveVsixFile(operation === 'publish'
+                        ? platform.getInput('vsix-file', true)
+                        : platform.getInput('vsix-file'), platform),
+                }, platform);
+            }
+            else {
+                publisherId = await resolvePublisherId({
+                    rootFolder,
+                    manifestGlobs,
+                    overridesFile: operation === 'publish' ? platform.getInput('overrides-file') : undefined,
+                }, platform);
+            }
+        }
+        else if (operation !== 'show' && operation !== 'download-vsix') {
+            publisherId = await resolvePublisherId({
+                vsixFile: await resolveVsixFile(platform.getInput('vsix-file') || undefined, platform),
+                rootFolder,
+                manifestGlobs: manifestGlobs.length > 0 ? manifestGlobs : undefined,
+            }, platform);
+        }
+        if (!publisherId) {
+            throw new Error("Could not determine the publisher for auth-type 'actions-oidc'. " +
+                "Set the 'publisher-id' input, or provide a 'manifest-file' or 'vsix-file' that contains it.");
+        }
+        validatePublisherId(publisherId);
+    }
+    return publisherId;
+}
 async function run() {
     try {
         const platform = new GitHubAdapter();
@@ -127317,8 +127687,8 @@ async function run() {
         })();
         if (needsAuth) {
             const authType = (platform.getInput('auth-type') || 'pat');
-            // For OIDC auth, validate Azure CLI is available
-            if (authType === 'oidc') {
+            // The Entra OIDC flow reads its token from an azure/login session through the Azure CLI
+            if (authType === 'oidc' || authType === 'entra-oidc') {
                 await validateAzureCliAvailable(platform);
             }
             // Get authentication credentials with optional service/marketplace URLs
@@ -127327,10 +127697,14 @@ async function run() {
             const serviceUrl = operation === 'install' || operation === 'wait-for-installation'
                 ? undefined
                 : platform.getInput('service-url');
+            const oidcPublisherId = authType === 'actions-oidc'
+                ? await resolveActionsOidcPublisherId(platform, operation)
+                : undefined;
             auth = await getAuth(authType, platform, {
                 token,
                 username,
                 serviceUrl,
+                publisherId: oidcPublisherId,
             });
             // Secret masking is now handled inside auth providers
             // But we keep this as defense in depth

@@ -93,6 +93,7 @@ Record the target values and whether each setting is verified or still required:
 | Workflow access  | Appropriate Actions policy, supported runners, dispatchable test workflow, and narrowly scoped workflow-token permissions                                  |
 | Entra federation | App/service principal and GitHub federated credential matching the actual environment subject, issuer, and audience                                        |
 | Marketplace      | Principal identity is a member of the correct publisher with the required publishing rights                                                                |
+| Marketplace OIDC | Only for actions-oidc test legs: Trusted Publishing policy on the publisher for repository owner, repository, test workflow file and environment           |
 | Azure DevOps     | Organization uses the appropriate tenant; principal has organization/project access and permission to queue/read/cancel the test pipeline                  |
 | Task tests       | Test organization has the preview installed, a pipeline using the intended YAML, and authorized workload-identity service connections                      |
 | Configuration    | Client/tenant IDs, organization/project, publisher and extension IDs, pipeline name/ID, service connection names/IDs, environment names                    |

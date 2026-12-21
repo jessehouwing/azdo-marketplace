@@ -8,6 +8,7 @@ import {
   patchExtension,
   publishExtension,
   queryVersion,
+  resolvePublisherId,
   resolveVsixFile,
   shareExtension,
   showExtension,
@@ -52,6 +53,83 @@ async function validateSingleFileInputs(
       );
     }
   }
+}
+
+/**
+ * Determine which publisher to request an `actions-oidc` credential for.
+ *
+ * The credential is scoped to one publisher and has to be requested before any command runs, so
+ * the publisher is taken from `publisher-id` or, like the commands themselves do, from the VSIX
+ * or manifest the operation works on.
+ */
+async function resolveActionsOidcPublisherId(
+  platform: GitHubAdapter,
+  operation: string
+): Promise<string> {
+  if (operation === 'install' || operation === 'wait-for-installation') {
+    throw new Error(
+      `auth-type 'actions-oidc' cannot be used with '${operation}': its trust policy lives on the ` +
+        'Marketplace publisher and only yields a Marketplace credential, while this operation talks to ' +
+        "Azure DevOps organizations. Use auth-type 'entra-oidc' or 'pat' for this step instead."
+    );
+  }
+
+  if (platform.getInput('token')) {
+    platform.warning("The 'token' input is ignored when auth-type is 'actions-oidc'.");
+  }
+
+  let publisherId = platform.getInput('publisher-id');
+
+  if (!publisherId) {
+    const rootFolder = platform.getInput('working-directory') || undefined;
+    const manifestGlobs = platform.getDelimitedInput('manifest-file', '\n');
+
+    if (operation === 'publish' || operation === 'query-version') {
+      if ((platform.getInput('use') || 'manifest') === 'vsix') {
+        publisherId = await resolvePublisherId(
+          {
+            vsixFile: await resolveVsixFile(
+              operation === 'publish'
+                ? platform.getInput('vsix-file', true)
+                : platform.getInput('vsix-file'),
+              platform
+            ),
+          },
+          platform
+        );
+      } else {
+        publisherId = await resolvePublisherId(
+          {
+            rootFolder,
+            manifestGlobs,
+            overridesFile:
+              operation === 'publish' ? platform.getInput('overrides-file') : undefined,
+          },
+          platform
+        );
+      }
+    } else if (operation !== 'show' && operation !== 'download-vsix') {
+      publisherId = await resolvePublisherId(
+        {
+          vsixFile: await resolveVsixFile(platform.getInput('vsix-file') || undefined, platform),
+          rootFolder,
+          manifestGlobs: manifestGlobs.length > 0 ? manifestGlobs : undefined,
+        },
+        platform
+      );
+    }
+
+    if (!publisherId) {
+      throw new Error(
+        "Could not determine the publisher for auth-type 'actions-oidc'. " +
+          "Set the 'publisher-id' input, or provide a 'manifest-file' or 'vsix-file' that contains it."
+      );
+    }
+
+    validatePublisherId(publisherId);
+  }
+
+  return publisherId;
 }
 
 async function run(): Promise<void> {
@@ -127,8 +205,8 @@ async function run(): Promise<void> {
     if (needsAuth) {
       const authType = (platform.getInput('auth-type') || 'pat') as AuthType;
 
-      // For OIDC auth, validate Azure CLI is available
-      if (authType === 'oidc') {
+      // The Entra OIDC flow reads its token from an azure/login session through the Azure CLI
+      if (authType === 'oidc' || authType === 'entra-oidc') {
         await validateAzureCliAvailable(platform);
       }
 
@@ -139,11 +217,16 @@ async function run(): Promise<void> {
         operation === 'install' || operation === 'wait-for-installation'
           ? undefined
           : platform.getInput('service-url');
+      const oidcPublisherId =
+        authType === 'actions-oidc'
+          ? await resolveActionsOidcPublisherId(platform, operation)
+          : undefined;
 
       auth = await getAuth(authType, platform, {
         token,
         username,
         serviceUrl,
+        publisherId: oidcPublisherId,
       });
 
       // Secret masking is now handled inside auth providers

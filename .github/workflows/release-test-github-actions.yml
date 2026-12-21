@@ -6,9 +6,24 @@ run-name: Test GitHub Actions v${{ inputs.version || inputs.ref || github.ref_na
 # Triggered by the release workflow to validate the root GitHub Action and wrappers
 # against a small sample extension using PAT and OIDC auth types.
 #
+# auth-type values:
+#   pat          - Entra access token passed through the token input
+#   oidc         - Entra access token minted by the Azure CLI (same as entra-oidc)
+#   entra-oidc   - Entra access token minted by the Azure CLI
+#   actions-oidc - Marketplace Trusted Publishing: the job's GitHub OIDC token is exchanged for
+#                  a short-lived credential for the publisher, without Entra. That credential
+#                  only works against the Marketplace, so the Azure DevOps organization steps
+#                  (install, wait-for-installation) use entra-oidc instead.
+#
 # Required secrets:
 #   AZURE_CLIENT_ID   - Azure AD app client ID for workflow authentication
 #   AZURE_TENANT_ID   - Azure AD tenant ID for workflow authentication
+#
+# Required Marketplace configuration for actions-oidc (Trusted Publishing page of the publisher):
+#   Repository owner  - jessehouwing
+#   Repository        - azdo-marketplace
+#   Workflow          - release-test-github-actions.yml
+#   Environment       - publisher-jessehouwing
 
 on:
   workflow_dispatch:
@@ -27,7 +42,7 @@ on:
         type: string
         default: ubuntu-latest
       auth-type:
-        description: 'Authentication mode to validate'
+        description: 'Authentication mode to validate (pat, oidc, entra-oidc or actions-oidc)'
         required: false
         type: string
         default: pat
@@ -50,6 +65,9 @@ jobs:
 
     env:
       EXTENSION_ID: ${{ format('azdo-gha-{0}-{1}', inputs.auth-type, inputs.os == 'ubuntu-latest' && 'ubuntu' || 'windows') }}
+      # actions-oidc is a Marketplace publisher credential that Azure DevOps organizations do not
+      # accept, so steps that talk to an organization authenticate with an Entra token instead.
+      ORGANIZATION_AUTH_TYPE: ${{ inputs.auth-type == 'actions-oidc' && 'entra-oidc' || inputs.auth-type }}
 
     steps:
       - name: Harden the runner (Audit all outbound calls)
@@ -84,7 +102,11 @@ jobs:
           cache: npm
 
       # --- Azure login for workflow token acquisition ---
+      # actions-oidc only needs Entra for the organization steps, so it signs in right before them.
+      # Until then the Marketplace steps run without any Azure session and can only succeed with
+      # the Marketplace Trusted Publishing credential.
       - name: Azure login
+        if: ${{ inputs.auth-type != 'actions-oidc' }}
         uses: azure/login@v3.1.0
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -224,12 +246,23 @@ jobs:
           accounts: |
             https://dev.azure.com/jessehouwing-dev
 
+      # --- Azure login for the organization steps (actions-oidc only) ---
+      # Install and wait-for-installation target the Azure DevOps organization, which does not
+      # accept the Marketplace Trusted Publishing credential, so they authenticate with entra-oidc.
+      - name: Azure login for organization steps
+        if: ${{ inputs.auth-type == 'actions-oidc' }}
+        uses: azure/login@v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
       # --- Install ---
       - name: Install extension
         uses: $/
         with:
           operation: install
-          auth-type: ${{ inputs.auth-type }}
+          auth-type: ${{ env.ORGANIZATION_AUTH_TYPE }}
           token: ${{ inputs.auth-type == 'pat' && steps.azure-devops-token.outputs.token || '' }}
           vsix-file: ${{ steps.download.outputs.vsix-file }}
           accounts: |
@@ -240,7 +273,7 @@ jobs:
         uses: $/
         with:
           operation: wait-for-installation
-          auth-type: ${{ inputs.auth-type }}
+          auth-type: ${{ env.ORGANIZATION_AUTH_TYPE }}
           token: ${{ inputs.auth-type == 'pat' && steps.azure-devops-token.outputs.token || '' }}
           vsix-file: ${{ steps.download.outputs.vsix-file }}
           accounts: |

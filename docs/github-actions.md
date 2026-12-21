@@ -35,10 +35,10 @@ Inputs are trimmed at their edges. CLI option values cannot start with `-`; on W
 
 ### Authentication
 
-- `auth-type`: `pat` | `basic` | `oidc` (default `pat`)
-- `token`: secret token when `auth-type=pat` or `auth-type=basic`
+- `auth-type`: `pat` | `basic` | `oidc` | `entra-oidc` | `actions-oidc` (default `pat`). `oidc` and `entra-oidc` use a Microsoft Entra token from `azure/login`; `actions-oidc` uses Marketplace Trusted Publishing (Marketplace operations only, see [OIDC note for GitHub Actions](#oidc-note-for-github-actions))
+- `token`: secret token when `auth-type=pat` or `auth-type=basic` (not used by the OIDC types)
 - `username`: required when `auth-type=basic`
-- `service-url`: optional override for Azure DevOps service URL (required for `wait-for-installation` as `https://dev.azure.com/<organization>`)
+- `service-url`: optional override for Azure DevOps service URL (required for `wait-for-installation` as `https://dev.azure.com/<organization>`; with `auth-type=actions-oidc` it must be unset or `https://marketplace.visualstudio.com`)
 
 ### Identity and tooling
 
@@ -320,10 +320,37 @@ steps:
   - uses: jessehouwing/azdo-marketplace@v6
     with:
       operation: publish
-      auth-type: oidc
+      auth-type: entra-oidc
       use: vsix
       vsix-file: ${{ steps.package.outputs.vsix-file }}
 ```
+
+## Publish example (Marketplace Trusted Publishing)
+
+No Azure app registration, `azure/login` step or token secret is needed: the Marketplace publisher trusts this workflow directly. See [authentication-and-oidc.md](./authentication-and-oidc.md#github-actions-marketplace-trusted-publishing-actions-oidc) for the one-time policy setup.
+
+```yaml
+permissions:
+  contents: read
+  id-token: write
+
+steps:
+  - uses: actions/checkout@v4
+
+  - id: package
+    uses: jessehouwing/azdo-marketplace@v6
+    with:
+      operation: package
+
+  - uses: jessehouwing/azdo-marketplace@v6
+    with:
+      operation: publish
+      auth-type: actions-oidc
+      use: vsix
+      vsix-file: ${{ steps.package.outputs.vsix-file }}
+```
+
+The publisher is read from the VSIX (or from the manifest when publishing from it). Set `publisher-id` to override that.
 
 ## Query-version examples
 
@@ -399,5 +426,18 @@ Use the output for subsequent steps:
 
 ## OIDC note for GitHub Actions
 
-For `auth-type: oidc`, authenticate to Azure first (for example using `azure/login@v2`) and ensure your federated identity can request a token for resource `499b84ac-1321-427f-aa17-267ca6975798`.
+### `entra-oidc` (alias `oidc`)
+
+Authenticate to Azure first (for example using `azure/login@v2`) and ensure your federated identity can request a token for resource `499b84ac-1321-427f-aa17-267ca6975798`.
+This works for every operation, including the ones that talk to Azure DevOps organizations (`install`, `wait-for-installation`).
+
+### `actions-oidc`
+
+The Marketplace exchanges the job's GitHub OIDC token for a short-lived credential for one publisher. The trust policy lives on the Marketplace publisher, not on an Azure DevOps organization, so:
+
+- it only works for Marketplace operations: `install` and `wait-for-installation` are rejected, use `entra-oidc` or `pat` in those steps
+- `service-url` must be unset or `https://marketplace.visualstudio.com`
+- `token` and `username` are ignored
+- every step requests its own credential, valid for about 15 minutes
+
 See [authentication-and-oidc.md](./authentication-and-oidc.md) for full setup guidance.

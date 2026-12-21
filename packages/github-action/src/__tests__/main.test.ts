@@ -10,6 +10,9 @@ const packageExtensionMock = jest.fn();
 const patchExtensionMock = jest.fn();
 const downloadVsixMock = jest.fn();
 const resolveVsixFileMock = jest.fn(async (pattern: string | undefined) => pattern);
+const resolvePublisherIdMock = jest.fn<
+  (options: unknown, platform: unknown) => Promise<string | undefined>
+>(async () => undefined);
 const publishExtensionMock = jest.fn();
 const unpublishExtensionMock = jest.fn();
 const shareExtensionMock = jest.fn();
@@ -73,6 +76,7 @@ jest.unstable_mockModule('@extension-tasks/core', () => ({
   validateAzureCliAvailable: validateAzureCliAvailableMock,
   versionSourceNeedsMarketplace: versionSourceNeedsMarketplaceMock,
   resolveVsixFile: resolveVsixFileMock,
+  resolvePublisherId: resolvePublisherIdMock,
 }));
 
 type PlatformConfig = {
@@ -148,6 +152,7 @@ describe('GitHub Action main entrypoint', () => {
     patchExtensionMock.mockImplementation(async () => ({ vsixFile: 'patched.vsix' }));
     downloadVsixMock.mockImplementation(async () => ({ vsixFile: 'downloaded.vsix' }));
     resolveVsixFileMock.mockImplementation(async (pattern: string | undefined) => pattern);
+    resolvePublisherIdMock.mockImplementation(async () => undefined);
     installExtensionMock.mockImplementation(async () => ({ allSuccess: true }));
     waitForInstallationMock.mockImplementation(async () => ({ success: true }));
   });
@@ -916,5 +921,224 @@ describe('GitHub Action main entrypoint', () => {
       expect.anything(),
       platform
     );
+  });
+
+  describe('actions-oidc authentication', () => {
+    const marketplaceAuth = {
+      authType: 'pat',
+      serviceUrl: 'https://marketplace.visualstudio.com',
+      token: 'marketplace-credential',
+    };
+
+    beforeEach(() => {
+      getAuthMock.mockImplementation(async () => marketplaceAuth);
+    });
+
+    it('requests a credential for the publisher in the manifest, honoring overrides', async () => {
+      resolvePublisherIdMock.mockResolvedValue('publisher-from-manifest');
+      const platform = createPlatformMock({
+        inputs: {
+          operation: 'publish',
+          'auth-type': 'actions-oidc',
+          'working-directory': 'tests/sample-extension',
+          'overrides-file': 'manifests/overrides.json',
+        },
+        delimitedInputs: { 'manifest-file|\n': ['vss-extension.json'] },
+      });
+      githubAdapterCtorMock.mockReturnValue(platform);
+
+      await importMainAndFlush();
+
+      expect(resolvePublisherIdMock).toHaveBeenCalledWith(
+        {
+          rootFolder: 'tests/sample-extension',
+          manifestGlobs: ['vss-extension.json'],
+          overridesFile: 'manifests/overrides.json',
+        },
+        platform
+      );
+      expect(validatePublisherIdMock).toHaveBeenCalledWith('publisher-from-manifest');
+      expect(getAuthMock).toHaveBeenCalledWith(
+        'actions-oidc',
+        platform,
+        expect.objectContaining({ publisherId: 'publisher-from-manifest' })
+      );
+      expect(validateAzureCliAvailableMock).not.toHaveBeenCalled();
+      expect(publishExtensionMock).toHaveBeenCalledWith(
+        expect.anything(),
+        marketplaceAuth,
+        expect.anything(),
+        platform
+      );
+      expect(validateAccountUrlMock).toHaveBeenCalledWith('https://marketplace.visualstudio.com');
+      expect(setFailedMock).not.toHaveBeenCalled();
+    });
+
+    it('prefers the explicit publisher-id over inference', async () => {
+      const platform = createPlatformMock({
+        inputs: {
+          operation: 'publish',
+          'auth-type': 'actions-oidc',
+          'publisher-id': 'explicit-publisher',
+        },
+        delimitedInputs: { 'manifest-file|\n': ['vss-extension.json'] },
+      });
+      githubAdapterCtorMock.mockReturnValue(platform);
+
+      await importMainAndFlush();
+
+      expect(resolvePublisherIdMock).not.toHaveBeenCalled();
+      expect(getAuthMock).toHaveBeenCalledWith(
+        'actions-oidc',
+        platform,
+        expect.objectContaining({ publisherId: 'explicit-publisher' })
+      );
+    });
+
+    it('requests a credential for the publisher in the VSIX when publishing a VSIX', async () => {
+      resolvePublisherIdMock.mockResolvedValue('publisher-from-vsix');
+      const platform = createPlatformMock({
+        inputs: {
+          operation: 'publish',
+          use: 'vsix',
+          'vsix-file': 'artifacts/ext.vsix',
+          'auth-type': 'actions-oidc',
+          'overrides-file': 'manifests/overrides.json',
+        },
+        delimitedInputs: { 'manifest-file|\n': ['vss-extension.json'] },
+      });
+      githubAdapterCtorMock.mockReturnValue(platform);
+
+      await importMainAndFlush();
+
+      expect(resolvePublisherIdMock).toHaveBeenCalledWith(
+        { vsixFile: 'artifacts/ext.vsix' },
+        platform
+      );
+      expect(getAuthMock).toHaveBeenCalledWith(
+        'actions-oidc',
+        platform,
+        expect.objectContaining({ publisherId: 'publisher-from-vsix' })
+      );
+    });
+
+    it.each(['unpublish', 'share', 'unshare', 'wait-for-validation'])(
+      'infers the publisher for %s from the VSIX before the manifest',
+      async (operation) => {
+        resolvePublisherIdMock.mockResolvedValue('publisher-from-vsix');
+        const platform = createPlatformMock({
+          inputs: {
+            operation,
+            'auth-type': 'actions-oidc',
+            'vsix-file': 'artifacts/ext.vsix',
+            'working-directory': 'tests/sample-extension',
+          },
+          delimitedInputs: { 'accounts|\n': ['org1'] },
+        });
+        githubAdapterCtorMock.mockReturnValue(platform);
+
+        await importMainAndFlush();
+
+        expect(resolvePublisherIdMock).toHaveBeenCalledWith(
+          {
+            vsixFile: 'artifacts/ext.vsix',
+            rootFolder: 'tests/sample-extension',
+            manifestGlobs: undefined,
+          },
+          platform
+        );
+        expect(getAuthMock).toHaveBeenCalledWith(
+          'actions-oidc',
+          platform,
+          expect.objectContaining({ publisherId: 'publisher-from-vsix' })
+        );
+      }
+    );
+
+    it('fails with guidance when the publisher cannot be determined', async () => {
+      const platform = createPlatformMock({
+        inputs: { operation: 'publish', 'auth-type': 'actions-oidc' },
+      });
+      githubAdapterCtorMock.mockReturnValue(platform);
+
+      await importMainAndFlush();
+
+      expect(setFailedMock).toHaveBeenCalledWith(
+        expect.stringContaining("Set the 'publisher-id' input")
+      );
+      expect(getAuthMock).not.toHaveBeenCalled();
+      expect(publishExtensionMock).not.toHaveBeenCalled();
+    });
+
+    it.each(['show', 'download-vsix'])('requires publisher-id for %s', async (operation) => {
+      const platform = createPlatformMock({
+        inputs: {
+          operation,
+          'auth-type': 'actions-oidc',
+          'extension-id': 'extension',
+          'vsix-file': 'artifacts/ext.vsix',
+        },
+      });
+      githubAdapterCtorMock.mockReturnValue(platform);
+
+      await importMainAndFlush();
+
+      expect(resolvePublisherIdMock).not.toHaveBeenCalled();
+      expect(setFailedMock).toHaveBeenCalledWith(
+        expect.stringContaining("Set the 'publisher-id' input")
+      );
+      expect(getAuthMock).not.toHaveBeenCalled();
+    });
+
+    it.each(['install', 'wait-for-installation'])(
+      'rejects %s because it targets Azure DevOps organizations',
+      async (operation) => {
+        const platform = createPlatformMock({
+          inputs: { operation, 'auth-type': 'actions-oidc', 'publisher-id': 'publisher' },
+          delimitedInputs: { 'accounts|\n': ['org1'], 'accounts|;': ['org1'] },
+        });
+        githubAdapterCtorMock.mockReturnValue(platform);
+
+        await importMainAndFlush();
+
+        expect(setFailedMock).toHaveBeenCalledWith(
+          expect.stringContaining(`cannot be used with '${operation}'`)
+        );
+        expect(getAuthMock).not.toHaveBeenCalled();
+        expect(installExtensionMock).not.toHaveBeenCalled();
+        expect(waitForInstallationMock).not.toHaveBeenCalled();
+      }
+    );
+
+    it('warns that a supplied token is ignored', async () => {
+      const platform = createPlatformMock({
+        inputs: {
+          operation: 'publish',
+          'auth-type': 'actions-oidc',
+          'publisher-id': 'publisher',
+          token: 'unused-pat',
+        },
+      });
+      githubAdapterCtorMock.mockReturnValue(platform);
+
+      await importMainAndFlush();
+
+      expect(platform.warning).toHaveBeenCalledWith(
+        "The 'token' input is ignored when auth-type is 'actions-oidc'."
+      );
+      expect(setFailedMock).not.toHaveBeenCalled();
+    });
+
+    it.each(['oidc', 'entra-oidc'])('still requires the Azure CLI for %s', async (authType) => {
+      const platform = createPlatformMock({
+        inputs: { operation: 'publish', 'auth-type': authType, 'publisher-id': 'publisher' },
+      });
+      githubAdapterCtorMock.mockReturnValue(platform);
+
+      await importMainAndFlush();
+
+      expect(validateAzureCliAvailableMock).toHaveBeenCalledWith(platform);
+      expect(resolvePublisherIdMock).not.toHaveBeenCalled();
+    });
   });
 });

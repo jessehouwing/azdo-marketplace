@@ -100,7 +100,7 @@ export default [
       'packages/core/src/commands/wait-for-validation.ts',
       'packages/core/src/tfx-manager.ts',
       'packages/core/src/version-utils.ts',
-      'packages/github-action/src/auth/oidc-auth.ts',
+      'packages/github-action/src/auth/entra-oidc-auth.ts',
     ],
     rules: {
       // These files parse JSON output from tfx-cli or external tools

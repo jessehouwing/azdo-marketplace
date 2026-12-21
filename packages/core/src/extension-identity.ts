@@ -1,4 +1,5 @@
 import { cwd } from 'process';
+import { resolveTaskUpdateOptionPrecedence } from './commands/manifest-option-precedence.js';
 import { FilesystemManifestReader } from './filesystem-manifest-reader.js';
 import type { IPlatformAdapter } from './platform.js';
 import { VsixReader } from './vsix-reader.js';
@@ -9,6 +10,67 @@ export interface ExtensionIdentityOptions {
   vsixFile?: string;
   rootFolder?: string;
   manifestGlobs?: string[];
+}
+
+export interface PublisherResolutionOptions {
+  /** VSIX file that identifies the publisher; takes precedence over manifests */
+  vsixFile?: string;
+  /** Root folder manifest globs are resolved against (defaults to the current directory) */
+  rootFolder?: string;
+  /** Manifest globs that identify the publisher; an empty list falls back to `vss-extension.json` */
+  manifestGlobs?: string[];
+  /** tfx overrides file whose `publisher` replaces the manifest's, as it does when publishing */
+  overridesFile?: string;
+}
+
+/**
+ * Resolve which publisher an operation will act on when no publisher was specified explicitly.
+ * Used by authentication that must request a publisher-scoped credential before any command runs.
+ *
+ * @returns The publisher, or undefined when no supplied source identifies one
+ */
+export async function resolvePublisherId(
+  options: PublisherResolutionOptions,
+  platform: IPlatformAdapter
+): Promise<string | undefined> {
+  if (options.vsixFile) {
+    platform.debug(`Reading publisher from VSIX: ${options.vsixFile}`);
+
+    const reader = await VsixReader.open(options.vsixFile);
+    try {
+      const { publisher } = await reader.getMetadata();
+      if (publisher) {
+        return publisher;
+      }
+    } finally {
+      await reader.close();
+    }
+  }
+
+  if (options.manifestGlobs !== undefined) {
+    const rootFolder = options.rootFolder ?? cwd();
+    platform.debug(
+      `Reading publisher from manifest (rootFolder: ${rootFolder}, globs: ${options.manifestGlobs.join(', ') || 'vss-extension.json'}).`
+    );
+
+    const reader = new FilesystemManifestReader({
+      rootFolder,
+      manifestGlobs: options.manifestGlobs.length > 0 ? options.manifestGlobs : undefined,
+      platform,
+    });
+    try {
+      const resolved = await resolveTaskUpdateOptionPrecedence({
+        reader,
+        platform,
+        overridesFile: options.overridesFile,
+      });
+      return resolved.publisherId;
+    } finally {
+      await reader.close();
+    }
+  }
+
+  return undefined;
 }
 
 export async function resolveExtensionIdentity(

@@ -122,7 +122,7 @@ GitHub Actions:
 
 - `permissions: id-token: write`
 - authenticate with `azure/login@v2`
-- set `auth-type: oidc` on the action
+- set `auth-type: entra-oidc` on the action (`oidc` is accepted as an alias)
 
 ### Option 2: PAT
 
@@ -135,6 +135,16 @@ GitHub Actions (secrets):
 
 - `auth-type: pat`
 - `token: ${{ secrets.AZDO_MARKETPLACE_PAT }}`
+
+### Option 3: Marketplace Trusted Publishing (GitHub Actions only)
+
+There is no Azure Pipelines equivalent. The Marketplace publisher trusts your GitHub workflow directly, so no Azure app registration, `azure/login` step or secret is needed:
+
+- add a Trusted Publishing policy to the Marketplace publisher
+- `permissions: id-token: write`
+- set `auth-type: actions-oidc` on the action
+
+It only covers Marketplace operations: keep `entra-oidc` or `pat` for `install` and `wait-for-installation`, which talk to Azure DevOps organizations.
 
 For complete setup details, see [Authentication and OIDC](./authentication-and-oidc.md).
 

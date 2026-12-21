@@ -721,7 +721,7 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # Job 5: Test GitHub Actions
-  # Matrix queues 4 independent verification runs, each of which dispatches
+  # Matrix queues 6 independent verification runs, each of which dispatches
   # the release-test-github-actions workflow against the exact release ref and
   # waits for completion before reporting back success/failure to the parent
   # release pipeline. This keeps the rerun granularity and branch/version
@@ -739,10 +739,14 @@ jobs:
             auth-type: pat
           - os: ubuntu-latest
             auth-type: oidc
+          - os: ubuntu-latest
+            auth-type: actions-oidc
           - os: windows-latest
             auth-type: pat
           - os: windows-latest
             auth-type: oidc
+          - os: windows-latest
+            auth-type: actions-oidc
     environment:
       name: 'publisher-jessehouwing'
       url: ${{ steps.dispatch.outputs.run_url }}

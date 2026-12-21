@@ -45,6 +45,8 @@ inputs:
       - pat
       - basic
       - oidc
+      - entra-oidc
+      - actions-oidc
 
   token:
     type: string
