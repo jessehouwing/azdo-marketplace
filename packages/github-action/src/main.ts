@@ -74,6 +74,16 @@ async function resolveActionsOidcPublisherId(
     );
   }
 
+  // The Marketplace answers these with 403 "Trusted Publishing credentials only support extension
+  // upload and update". Reading (show, query-version, wait-for-validation, download-vsix) works.
+  if (operation === 'share' || operation === 'unshare' || operation === 'unpublish') {
+    throw new Error(
+      `auth-type 'actions-oidc' cannot be used with '${operation}': the Marketplace only accepts ` +
+        'Trusted Publishing credentials for uploading, updating and reading extensions. ' +
+        "Use auth-type 'entra-oidc' or 'pat' for this step instead."
+    );
+  }
+
   if (platform.getInput('token')) {
     platform.warning("The 'token' input is ignored when auth-type is 'actions-oidc'.");
   }

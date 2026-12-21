@@ -120533,6 +120533,8 @@ const MAX_ERROR_DETAIL_LENGTH = 300;
  * Scope: the trust policy lives on the Marketplace publisher, not on an Azure DevOps organization
  * or service connection, so the credential is only valid for Marketplace operations. It cannot
  * authenticate against Azure DevOps organizations (dev.azure.com), unlike a Microsoft Entra token.
+ * Even on the Marketplace it only covers uploading, updating and reading extensions: sharing,
+ * unsharing and unpublishing are refused with 403 Forbidden.
  *
  * The token exchange endpoint is the one VsixPublisher uses; Microsoft does not document it as
  * a stable public API.
@@ -127590,6 +127592,13 @@ async function resolveActionsOidcPublisherId(platform, operation) {
         throw new Error(`auth-type 'actions-oidc' cannot be used with '${operation}': its trust policy lives on the ` +
             'Marketplace publisher and only yields a Marketplace credential, while this operation talks to ' +
             "Azure DevOps organizations. Use auth-type 'entra-oidc' or 'pat' for this step instead.");
+    }
+    // The Marketplace answers these with 403 "Trusted Publishing credentials only support extension
+    // upload and update". Reading (show, query-version, wait-for-validation, download-vsix) works.
+    if (operation === 'share' || operation === 'unshare' || operation === 'unpublish') {
+        throw new Error(`auth-type 'actions-oidc' cannot be used with '${operation}': the Marketplace only accepts ` +
+            'Trusted Publishing credentials for uploading, updating and reading extensions. ' +
+            "Use auth-type 'entra-oidc' or 'pat' for this step instead.");
     }
     if (platform.getInput('token')) {
         platform.warning("The 'token' input is ignored when auth-type is 'actions-oidc'.");

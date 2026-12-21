@@ -1022,38 +1022,34 @@ describe('GitHub Action main entrypoint', () => {
       );
     });
 
-    it.each(['unpublish', 'share', 'unshare', 'wait-for-validation'])(
-      'infers the publisher for %s from the VSIX before the manifest',
-      async (operation) => {
-        resolvePublisherIdMock.mockResolvedValue('publisher-from-vsix');
-        const platform = createPlatformMock({
-          inputs: {
-            operation,
-            'auth-type': 'actions-oidc',
-            'vsix-file': 'artifacts/ext.vsix',
-            'working-directory': 'tests/sample-extension',
-          },
-          delimitedInputs: { 'accounts|\n': ['org1'] },
-        });
-        githubAdapterCtorMock.mockReturnValue(platform);
+    it('infers the publisher for wait-for-validation from the VSIX before the manifest', async () => {
+      resolvePublisherIdMock.mockResolvedValue('publisher-from-vsix');
+      const platform = createPlatformMock({
+        inputs: {
+          operation: 'wait-for-validation',
+          'auth-type': 'actions-oidc',
+          'vsix-file': 'artifacts/ext.vsix',
+          'working-directory': 'tests/sample-extension',
+        },
+      });
+      githubAdapterCtorMock.mockReturnValue(platform);
 
-        await importMainAndFlush();
+      await importMainAndFlush();
 
-        expect(resolvePublisherIdMock).toHaveBeenCalledWith(
-          {
-            vsixFile: 'artifacts/ext.vsix',
-            rootFolder: 'tests/sample-extension',
-            manifestGlobs: undefined,
-          },
-          platform
-        );
-        expect(getAuthMock).toHaveBeenCalledWith(
-          'actions-oidc',
-          platform,
-          expect.objectContaining({ publisherId: 'publisher-from-vsix' })
-        );
-      }
-    );
+      expect(resolvePublisherIdMock).toHaveBeenCalledWith(
+        {
+          vsixFile: 'artifacts/ext.vsix',
+          rootFolder: 'tests/sample-extension',
+          manifestGlobs: undefined,
+        },
+        platform
+      );
+      expect(getAuthMock).toHaveBeenCalledWith(
+        'actions-oidc',
+        platform,
+        expect.objectContaining({ publisherId: 'publisher-from-vsix' })
+      );
+    });
 
     it('fails with guidance when the publisher cannot be determined', async () => {
       const platform = createPlatformMock({
@@ -1107,6 +1103,32 @@ describe('GitHub Action main entrypoint', () => {
         expect(getAuthMock).not.toHaveBeenCalled();
         expect(installExtensionMock).not.toHaveBeenCalled();
         expect(waitForInstallationMock).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(['share', 'unshare', 'unpublish'])(
+      'rejects %s because the Marketplace refuses Trusted Publishing credentials for it',
+      async (operation) => {
+        const platform = createPlatformMock({
+          inputs: {
+            operation,
+            'auth-type': 'actions-oidc',
+            'publisher-id': 'publisher',
+            'vsix-file': 'artifacts/ext.vsix',
+          },
+          delimitedInputs: { 'accounts|\n': ['org1'] },
+        });
+        githubAdapterCtorMock.mockReturnValue(platform);
+
+        await importMainAndFlush();
+
+        expect(setFailedMock).toHaveBeenCalledWith(
+          expect.stringContaining(`cannot be used with '${operation}'`)
+        );
+        expect(getAuthMock).not.toHaveBeenCalled();
+        expect(shareExtensionMock).not.toHaveBeenCalled();
+        expect(unshareExtensionMock).not.toHaveBeenCalled();
+        expect(unpublishExtensionMock).not.toHaveBeenCalled();
       }
     );
 

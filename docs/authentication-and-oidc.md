@@ -28,14 +28,15 @@ This project supports multiple authentication methods across Azure Pipelines and
   - `auth-type: entra-oidc` (`oidc` is the original name and still works): a Microsoft Entra token from an `azure/login` session. See [GitHub Actions OIDC setup (Microsoft Entra)](#github-actions-oidc-setup-microsoft-entra).
   - `auth-type: actions-oidc`: Marketplace Trusted Publishing, using the GitHub job's OIDC token directly. See [GitHub Actions Marketplace Trusted Publishing](#github-actions-marketplace-trusted-publishing-actions-oidc).
 
-|                                                                           | `entra-oidc` (`oidc`)                                                                                                 | `actions-oidc`                                                       |
-| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Trust is configured on                                                    | Entra app registration (federated credential), the Azure DevOps organization and the Marketplace publisher membership | The Marketplace publisher (Trusted Publishing policy)                |
-| Needs `azure/login` and the Azure CLI                                     | Yes                                                                                                                   | No                                                                   |
-| Needs `permissions: id-token: write`                                      | Yes                                                                                                                   | Yes                                                                  |
-| Marketplace operations (`publish`, `share`, ...)                          | Yes                                                                                                                   | Yes                                                                  |
-| Azure DevOps organization operations (`install`, `wait-for-installation`) | Yes                                                                                                                   | No                                                                   |
-| Credential                                                                | Microsoft Entra access token                                                                                          | Marketplace credential for one publisher, valid for about 15 minutes |
+|                                                                               | `entra-oidc` (`oidc`)                                                                                                 | `actions-oidc`                                                       |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Trust is configured on                                                        | Entra app registration (federated credential), the Azure DevOps organization and the Marketplace publisher membership | The Marketplace publisher (Trusted Publishing policy)                |
+| Needs `azure/login` and the Azure CLI                                         | Yes                                                                                                                   | No                                                                   |
+| Needs `permissions: id-token: write`                                          | Yes                                                                                                                   | Yes                                                                  |
+| Marketplace uploads and reads (`publish`, `show`, `wait-for-validation`, ...) | Yes                                                                                                                   | Yes                                                                  |
+| Marketplace sharing and removal (`share`, `unshare`, `unpublish`)             | Yes                                                                                                                   | No                                                                   |
+| Azure DevOps organization operations (`install`, `wait-for-installation`)     | Yes                                                                                                                   | No                                                                   |
+| Credential                                                                    | Microsoft Entra access token                                                                                          | Marketplace credential for one publisher, valid for about 15 minutes |
 
 ---
 
@@ -181,7 +182,10 @@ steps:
 
 ### Scope and limitations
 
-- **Marketplace only.** The trust is configured on the Marketplace publisher, not on an Azure DevOps organization or a service connection (as it is for Entra and workload identity connections), and the credential is issued by the Marketplace. It cannot authenticate against Azure DevOps organizations (`dev.azure.com`). `install` and `wait-for-installation` are therefore rejected with `actions-oidc`, and `service-url` must be unset or `https://marketplace.visualstudio.com`. Use `entra-oidc` or `pat` for those steps, for example:
+- **Marketplace only.** The trust is configured on the Marketplace publisher, not on an Azure DevOps organization or a service connection (as it is for Entra and workload identity connections), and the credential is issued by the Marketplace. It cannot authenticate against Azure DevOps organizations (`dev.azure.com`). `install` and `wait-for-installation` are therefore rejected with `actions-oidc`, and `service-url` must be unset or `https://marketplace.visualstudio.com`.
+- **Upload, update and read only.** Even on the Marketplace, the credential is only accepted for uploading, updating and reading extensions: `publish`, `query-version`, `show`, `wait-for-validation` and `download-vsix`. The Marketplace refuses `share`, `unshare` and `unpublish` with `403 Forbidden` ("Trusted Publishing credentials only support extension upload and update"), so the action rejects them with `actions-oidc`.
+
+  Use `entra-oidc` or `pat` for the rejected steps, for example:
 
   ```yaml
   - uses: jessehouwing/azdo-marketplace@v6
@@ -197,6 +201,14 @@ steps:
 
   - uses: jessehouwing/azdo-marketplace@v6
     with:
+      operation: share
+      auth-type: entra-oidc
+      publisher-id: mypublisher
+      extension-id: myextension
+      accounts: my-organization
+
+  - uses: jessehouwing/azdo-marketplace@v6
+    with:
       operation: install
       auth-type: entra-oidc
       publisher-id: mypublisher
@@ -207,7 +219,7 @@ steps:
 - **One publisher per credential.** The publisher is taken from `publisher-id`, otherwise from the VSIX or manifest the operation works on (honoring `overrides-file` when publishing from a manifest). `show` and `download-vsix` require `publisher-id`.
 - **Short-lived.** Every step requests its own credential, valid for about 15 minutes. Keep long validation waits short or in a separate step, for example `no-wait-validation: true` on `publish` followed by `wait-for-validation`.
 - **No fallback.** When the exchange fails the step fails. A `token` input is ignored (with a warning); it is never used as a fallback.
-- **Not a documented API.** The token exchange endpoint is the one `VsixPublisher.exe -oidc` calls; Microsoft does not document it as a stable public API. VsixPublisher only offers `-oidc` for `publish`. The other Marketplace operations (`share`, `unshare`, `unpublish`, `show`, `query-version`, `wait-for-validation`, `download-vsix`) use the credential like a PAT, but have not been verified against the live Marketplace.
+- **Not a documented API.** The token exchange endpoint is the one `VsixPublisher.exe -oidc` calls; Microsoft does not document it as a stable public API. VsixPublisher only offers `-oidc` for `publish`.
 - **Azure Pipelines.** The Azure Pipelines task does not offer this option; use a Workload Identity or Azure RM service connection there.
 
 ---
@@ -226,4 +238,4 @@ For `actions-oidc`:
 - The publisher has a Trusted Publishing policy whose repository owner, repository, workflow file name and environment match the running job exactly.
 - A policy for a private repository was used within 48 hours of creating it.
 - The publisher in the policy is the one being published to (`publisher-id`, or the publisher in the manifest/VSIX).
-- The step does not use `install` or `wait-for-installation`, and `service-url` is not set to an Azure DevOps URL.
+- The step does not use `install`, `wait-for-installation`, `share`, `unshare` or `unpublish`, and `service-url` is not set to an Azure DevOps URL.

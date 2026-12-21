@@ -436,6 +436,7 @@ This works for every operation, including the ones that talk to Azure DevOps org
 The Marketplace exchanges the job's GitHub OIDC token for a short-lived credential for one publisher. The trust policy lives on the Marketplace publisher, not on an Azure DevOps organization, so:
 
 - it only works for Marketplace operations: `install` and `wait-for-installation` are rejected, use `entra-oidc` or `pat` in those steps
+- the Marketplace only accepts it for uploading, updating and reading extensions: `share`, `unshare` and `unpublish` are rejected too
 - `service-url` must be unset or `https://marketplace.visualstudio.com`
 - `token` and `username` are ignored
 - every step requests its own credential, valid for about 15 minutes

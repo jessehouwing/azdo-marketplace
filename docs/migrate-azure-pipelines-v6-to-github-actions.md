@@ -144,7 +144,7 @@ There is no Azure Pipelines equivalent. The Marketplace publisher trusts your Gi
 - `permissions: id-token: write`
 - set `auth-type: actions-oidc` on the action
 
-It only covers Marketplace operations: keep `entra-oidc` or `pat` for `install` and `wait-for-installation`, which talk to Azure DevOps organizations.
+It only covers uploading, updating and reading extensions on the Marketplace: keep `entra-oidc` or `pat` for `share`, `unshare` and `unpublish`, which the Marketplace refuses for Trusted Publishing, and for `install` and `wait-for-installation`, which talk to Azure DevOps organizations.
 
 For complete setup details, see [Authentication and OIDC](./authentication-and-oidc.md).
 
