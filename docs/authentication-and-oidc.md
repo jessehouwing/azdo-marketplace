@@ -139,7 +139,7 @@ steps:
       tenant-id: ${{ secrets.AZURE_TENANT_ID }}
       subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-  - uses: jessehouwing/azdo-marketplace@v6
+  - uses: jessehouwing/azdo-marketplace@v6.5.0
     with:
       operation: publish
       auth-type: entra-oidc
@@ -173,7 +173,7 @@ permissions:
 steps:
   - uses: actions/checkout@v4
 
-  - uses: jessehouwing/azdo-marketplace@v6
+  - uses: jessehouwing/azdo-marketplace@v6.5.0
     with:
       operation: publish
       auth-type: actions-oidc
@@ -188,7 +188,7 @@ steps:
   Use `entra-oidc` or `pat` for the rejected steps, for example:
 
   ```yaml
-  - uses: jessehouwing/azdo-marketplace@v6
+  - uses: jessehouwing/azdo-marketplace@v6.5.0
     with:
       operation: publish
       auth-type: actions-oidc
@@ -199,7 +199,7 @@ steps:
       tenant-id: ${{ secrets.AZURE_TENANT_ID }}
       subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-  - uses: jessehouwing/azdo-marketplace@v6
+  - uses: jessehouwing/azdo-marketplace@v6.5.0
     with:
       operation: share
       auth-type: entra-oidc
@@ -207,7 +207,7 @@ steps:
       extension-id: myextension
       accounts: my-organization
 
-  - uses: jessehouwing/azdo-marketplace@v6
+  - uses: jessehouwing/azdo-marketplace@v6.5.0
     with:
       operation: install
       auth-type: entra-oidc
