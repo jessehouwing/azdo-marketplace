@@ -18,9 +18,17 @@ const getBasicAuthMock =
       platform: IPlatformAdapter
     ) => Promise<AuthCredentials>
   >();
-const getOidcAuthMock =
+const getEntraOidcAuthMock =
   jest.fn<
     (serviceUrl: string | undefined, platform: IPlatformAdapter) => Promise<AuthCredentials>
+  >();
+const getActionsOidcAuthMock =
+  jest.fn<
+    (
+      publisherId: string,
+      serviceUrl: string | undefined,
+      platform: IPlatformAdapter
+    ) => Promise<AuthCredentials>
   >();
 
 jest.unstable_mockModule('../../auth/pat-auth.js', () => ({
@@ -31,8 +39,12 @@ jest.unstable_mockModule('../../auth/basic-auth.js', () => ({
   getBasicAuth: getBasicAuthMock,
 }));
 
-jest.unstable_mockModule('../../auth/oidc-auth.js', () => ({
-  getOidcAuth: getOidcAuthMock,
+jest.unstable_mockModule('../../auth/entra-oidc-auth.js', () => ({
+  getEntraOidcAuth: getEntraOidcAuthMock,
+}));
+
+jest.unstable_mockModule('../../auth/actions-oidc-auth.js', () => ({
+  getActionsOidcAuth: getActionsOidcAuthMock,
 }));
 
 let getAuth: (typeof import('../../auth/index.js'))['getAuth'];
@@ -103,19 +115,48 @@ describe('GitHub Action getAuth router', () => {
     );
   });
 
-  it('routes oidc auth', async () => {
-    getOidcAuthMock.mockResolvedValue({
+  it.each(['oidc', 'entra-oidc'] as const)('routes %s auth to the Entra provider', async (type) => {
+    getEntraOidcAuthMock.mockResolvedValue({
       authType: 'pat',
       serviceUrl: 'https://marketplace.visualstudio.com',
       token: 'oidc-token',
     });
 
-    const result = await getAuth('oidc', platform, {
+    const result = await getAuth(type, platform, {
       serviceUrl: 'https://marketplace.visualstudio.com',
     });
 
-    expect(getOidcAuthMock).toHaveBeenCalledWith('https://marketplace.visualstudio.com', platform);
+    expect(getEntraOidcAuthMock).toHaveBeenCalledWith(
+      'https://marketplace.visualstudio.com',
+      platform
+    );
+    expect(getActionsOidcAuthMock).not.toHaveBeenCalled();
     expect(result.token).toBe('oidc-token');
+  });
+
+  it('routes actions-oidc auth with the publisher and without a PAT', async () => {
+    getActionsOidcAuthMock.mockResolvedValue({
+      authType: 'pat',
+      serviceUrl: 'https://marketplace.visualstudio.com',
+      token: 'marketplace-credential',
+    });
+
+    const result = await getAuth('actions-oidc', platform, {
+      publisherId: 'my-publisher',
+      token: 'ignored-pat',
+    });
+
+    expect(getActionsOidcAuthMock).toHaveBeenCalledWith('my-publisher', undefined, platform);
+    expect(getPatAuthMock).not.toHaveBeenCalled();
+    expect(getEntraOidcAuthMock).not.toHaveBeenCalled();
+    expect(result.token).toBe('marketplace-credential');
+  });
+
+  it('throws when actions-oidc has no publisher', async () => {
+    await expect(getAuth('actions-oidc', platform, {})).rejects.toThrow(
+      "A publisher ID is required for 'actions-oidc' authentication"
+    );
+    expect(getActionsOidcAuthMock).not.toHaveBeenCalled();
   });
 
   it('throws on unsupported auth type', async () => {

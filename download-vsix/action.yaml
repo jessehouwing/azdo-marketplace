@@ -17,6 +17,8 @@ inputs:
       - Required for command: download-vsix, show.
       - Optional for install/share/unpublish/unshare/wait-for-validation/query-version:
         falls back to value from manifest-file or vsix-file when not specified.
+      - With auth-type 'actions-oidc', the credential is requested for this publisher;
+        when not specified it is read from the manifest-file or vsix-file the operation uses
       - Alphanumeric with hyphens, dots, underscores only
 
       **Example:** `mycompany` or `my-publisher-id`
@@ -66,7 +68,7 @@ inputs:
     required: false
   auth-type:
     description: |-
-      Authentication type: 'pat', 'basic', or 'oidc'
+      Authentication type: 'pat', 'basic', 'oidc', 'entra-oidc', or 'actions-oidc'
 
       Available for: download-vsix, install, publish, query-version, share, show, unpublish, unshare, wait-for-installation, wait-for-validation.
       Required for: none.
@@ -74,7 +76,9 @@ inputs:
 
       - pat: Use Personal Access Token (recommended for most users)
       - basic: Use username/token authentication (for on-premises Azure DevOps Server)
-      - oidc: Use Azure OIDC via azure/login action (requires setup, see below)
+      - oidc: Same as entra-oidc (original name, still supported)
+      - entra-oidc: Use a Microsoft Entra token from the azure/login action (requires setup, see below)
+      - actions-oidc: Use the GitHub Actions OIDC token with Marketplace Trusted Publishing (requires a policy on the publisher, see below)
 
       PAT Setup:
       Provide a Personal Access Token via the 'token' input
@@ -82,7 +86,7 @@ inputs:
       Basic Auth Setup:
       Provide username and token via 'username' and 'token' inputs
 
-      OIDC Setup:
+      Entra OIDC Setup (oidc, entra-oidc):
       Run azure/login action BEFORE this action:
 
       - uses: azure/login@v2
@@ -91,9 +95,22 @@ inputs:
           tenant-id: $``{{ secrets.AZURE_TENANT_ID }}
           subscription-id: $``{{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      Then use auth-type: oidc (no token needed)
+      Then use auth-type: entra-oidc (no token needed)
 
       See: https://jessehouwing.net/authenticate-connect-mggraph-using-oidc-in-github-actions/
+
+      Actions OIDC Setup (actions-oidc):
+      The Marketplace trusts your GitHub workflow directly. No Azure app registration or azure/login is needed.
+
+      1. On the Marketplace publisher page, open Trusted Publishing and add a policy for the repository owner, repository, workflow file name and optional environment
+      2. Give the job 'permissions: id-token: write'
+      3. Use auth-type: actions-oidc (no token needed)
+
+      Limitations of actions-oidc:
+      - The credential is requested for one publisher (publisher-id, or read from vsix-file/manifest-file) and is valid for about 15 minutes
+      - The policy lives on the Marketplace publisher, not on an Azure DevOps organization, so the credential only works for Marketplace operations. install and wait-for-installation talk to Azure DevOps organizations and are rejected: use entra-oidc or pat for those steps
+      - service-url must be unset or https://marketplace.visualstudio.com
+      - The 'token' input is ignored
     required: false
     default: pat
   token:
@@ -106,6 +123,7 @@ inputs:
 
       Required when auth-type is 'pat' or 'basic'
       For basic auth, provide the username in `username` and the secret in `token`
+      Not used when auth-type is 'oidc', 'entra-oidc' or 'actions-oidc'
 
       Required scopes: Marketplace (Publish)
       Create a PAT at: https://dev.azure.com/_usersSettings/tokens
@@ -136,6 +154,7 @@ inputs:
       - Azure DevOps Server/TFS URLs are also supported
       - Specify custom URL for on-premises Azure DevOps Server
       - Must be HTTPS and valid Azure DevOps domain
+      - With auth-type 'actions-oidc', must be unset or `https://marketplace.visualstudio.com`
 
       Examples:
       - https://marketplace.visualstudio.com (default)

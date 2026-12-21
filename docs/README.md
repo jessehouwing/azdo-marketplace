@@ -14,7 +14,7 @@ This folder contains implementation and usage documentation for the v6 architect
   - Availability and usage of composite actions per command
   - Includes `working-directory` for manifest-based operations rooted in a subfolder
 - [Authentication and OIDC](./authentication-and-oidc.md)
-  - PAT, Basic Auth, Azure RM OIDC (Azure Pipelines), GitHub OIDC
+  - PAT, Basic Auth, Azure RM OIDC (Azure Pipelines), GitHub OIDC (Entra and Marketplace Trusted Publishing)
   - Service principal setup in Azure
   - Granting service principal access to your Marketplace publisher
 - [Design and architecture](./design-and-architecture.md)

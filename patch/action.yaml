@@ -48,6 +48,8 @@ inputs:
       - Required for command: download-vsix, show.
       - Optional for install/share/unpublish/unshare/wait-for-validation/query-version:
         falls back to value from manifest-file or vsix-file when not specified.
+      - With auth-type 'actions-oidc', the credential is requested for this publisher;
+        when not specified it is read from the manifest-file or vsix-file the operation uses
       - Alphanumeric with hyphens, dots, underscores only
 
       **Example:** `mycompany` or `my-publisher-id`

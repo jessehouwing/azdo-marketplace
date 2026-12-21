@@ -3,7 +3,10 @@ import * as exec from '@actions/exec';
 import { AuthCredentials, IPlatformAdapter } from '@extension-tasks/core';
 
 /**
- * Get Azure AD token via Azure CLI for marketplace authentication
+ * Get Azure AD (Microsoft Entra) token via Azure CLI for marketplace authentication
+ *
+ * For direct GitHub Actions to Marketplace authentication without Entra, see
+ * `actions-oidc-auth.ts`.
  *
  * This approach requires the azure/login action to be run first with OIDC federation.
  * The azure/login action handles:
@@ -35,7 +38,7 @@ import { AuthCredentials, IPlatformAdapter } from '@extension-tasks/core';
  * @param resource - The Azure resource to get token for (defaults to marketplace)
  * @param platform - Platform adapter for secret masking
  */
-export async function getOidcAuth(
+export async function getEntraOidcAuth(
   serviceUrl: string | undefined,
   platform: IPlatformAdapter
 ): Promise<AuthCredentials> {
