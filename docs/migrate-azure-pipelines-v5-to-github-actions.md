@@ -110,7 +110,7 @@ In GitHub Actions:
 2. Authenticate with `azure/login@v2`.
 3. Run this action with `auth-type: entra-oidc` (`oidc` is accepted as an alias).
 
-If you only publish to the Marketplace, `auth-type: actions-oidc` (Marketplace Trusted Publishing) avoids the Azure app registration altogether, but it cannot be used for `install` or `wait-for-installation`.
+If you only publish to the Marketplace, `auth-type: actions-oidc` (Marketplace Trusted Publishing) avoids the Azure app registration altogether, but it cannot be used for `share`, `unshare`, `unpublish`, `install` or `wait-for-installation`.
 
 See full setup in [Authentication and OIDC](./authentication-and-oidc.md).
 

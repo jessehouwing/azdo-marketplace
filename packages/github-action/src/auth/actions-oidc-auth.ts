@@ -28,6 +28,8 @@ const MAX_ERROR_DETAIL_LENGTH = 300;
  * Scope: the trust policy lives on the Marketplace publisher, not on an Azure DevOps organization
  * or service connection, so the credential is only valid for Marketplace operations. It cannot
  * authenticate against Azure DevOps organizations (dev.azure.com), unlike a Microsoft Entra token.
+ * Even on the Marketplace it only covers uploading, updating and reading extensions: sharing,
+ * unsharing and unpublishing are refused with 403 Forbidden.
  *
  * The token exchange endpoint is the one VsixPublisher uses; Microsoft does not document it as
  * a stable public API.

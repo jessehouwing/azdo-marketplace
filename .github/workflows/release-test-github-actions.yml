@@ -11,9 +11,10 @@ run-name: Test GitHub Actions v${{ inputs.version || inputs.ref || github.ref_na
 #   oidc         - Entra access token minted by the Azure CLI (same as entra-oidc)
 #   entra-oidc   - Entra access token minted by the Azure CLI
 #   actions-oidc - Marketplace Trusted Publishing: the job's GitHub OIDC token is exchanged for
-#                  a short-lived credential for the publisher, without Entra. That credential
-#                  only works against the Marketplace, so the Azure DevOps organization steps
-#                  (install, wait-for-installation) use entra-oidc instead.
+#                  a short-lived credential for the publisher, without Entra. The Marketplace only
+#                  accepts that credential for uploading, updating and reading extensions, and
+#                  Azure DevOps organizations don't accept it at all, so share, install,
+#                  wait-for-installation and unshare use entra-oidc instead.
 #
 # Required secrets:
 #   AZURE_CLIENT_ID   - Azure AD app client ID for workflow authentication
@@ -65,9 +66,9 @@ jobs:
 
     env:
       EXTENSION_ID: ${{ format('azdo-gha-{0}-{1}', inputs.auth-type, inputs.os == 'ubuntu-latest' && 'ubuntu' || 'windows') }}
-      # actions-oidc is a Marketplace publisher credential that Azure DevOps organizations do not
-      # accept, so steps that talk to an organization authenticate with an Entra token instead.
-      ORGANIZATION_AUTH_TYPE: ${{ inputs.auth-type == 'actions-oidc' && 'entra-oidc' || inputs.auth-type }}
+      # Trusted Publishing credentials (actions-oidc) only cover uploading, updating and reading
+      # extensions, so sharing and installing authenticate with an Entra token instead.
+      SHARE_INSTALL_AUTH_TYPE: ${{ inputs.auth-type == 'actions-oidc' && 'entra-oidc' || inputs.auth-type }}
 
     steps:
       - name: Harden the runner (Audit all outbound calls)
@@ -102,7 +103,7 @@ jobs:
           cache: npm
 
       # --- Azure login for workflow token acquisition ---
-      # actions-oidc only needs Entra for the organization steps, so it signs in right before them.
+      # actions-oidc only needs Entra for sharing and installing, so it signs in right before them.
       # Until then the Marketplace steps run without any Azure session and can only succeed with
       # the Marketplace Trusted Publishing credential.
       - name: Azure login
@@ -235,21 +236,11 @@ jobs:
           publisher-id: ${{ env.PUBLISHER_ID }}
           extension-id: ${{ env.EXTENSION_ID }}
 
-      # --- Share ---
-      - name: Share extension
-        uses: $/
-        with:
-          operation: share
-          auth-type: ${{ inputs.auth-type }}
-          token: ${{ inputs.auth-type == 'pat' && steps.azure-devops-token.outputs.token || '' }}
-          vsix-file: ${{ steps.download.outputs.vsix-file }}
-          accounts: |
-            https://dev.azure.com/jessehouwing-dev
-
-      # --- Azure login for the organization steps (actions-oidc only) ---
-      # Install and wait-for-installation target the Azure DevOps organization, which does not
-      # accept the Marketplace Trusted Publishing credential, so they authenticate with entra-oidc.
-      - name: Azure login for organization steps
+      # --- Azure login for sharing and installing (actions-oidc only) ---
+      # The Marketplace refuses Trusted Publishing credentials for share and unshare, and Azure
+      # DevOps organizations don't accept them for install and wait-for-installation, so these
+      # steps authenticate with entra-oidc.
+      - name: Azure login for share and install steps
         if: ${{ inputs.auth-type == 'actions-oidc' }}
         uses: azure/login@v3.1.0
         with:
@@ -257,12 +248,23 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           allow-no-subscriptions: true
 
+      # --- Share ---
+      - name: Share extension
+        uses: $/
+        with:
+          operation: share
+          auth-type: ${{ env.SHARE_INSTALL_AUTH_TYPE }}
+          token: ${{ inputs.auth-type == 'pat' && steps.azure-devops-token.outputs.token || '' }}
+          vsix-file: ${{ steps.download.outputs.vsix-file }}
+          accounts: |
+            https://dev.azure.com/jessehouwing-dev
+
       # --- Install ---
       - name: Install extension
         uses: $/
         with:
           operation: install
-          auth-type: ${{ env.ORGANIZATION_AUTH_TYPE }}
+          auth-type: ${{ env.SHARE_INSTALL_AUTH_TYPE }}
           token: ${{ inputs.auth-type == 'pat' && steps.azure-devops-token.outputs.token || '' }}
           vsix-file: ${{ steps.download.outputs.vsix-file }}
           accounts: |
@@ -273,7 +275,7 @@ jobs:
         uses: $/
         with:
           operation: wait-for-installation
-          auth-type: ${{ env.ORGANIZATION_AUTH_TYPE }}
+          auth-type: ${{ env.SHARE_INSTALL_AUTH_TYPE }}
           token: ${{ inputs.auth-type == 'pat' && steps.azure-devops-token.outputs.token || '' }}
           vsix-file: ${{ steps.download.outputs.vsix-file }}
           accounts: |
@@ -284,7 +286,7 @@ jobs:
         uses: $/
         with:
           operation: unshare
-          auth-type: ${{ inputs.auth-type }}
+          auth-type: ${{ env.SHARE_INSTALL_AUTH_TYPE }}
           token: ${{ inputs.auth-type == 'pat' && steps.azure-devops-token.outputs.token || '' }}
           vsix-file: ${{ steps.download.outputs.vsix-file }}
           accounts: |

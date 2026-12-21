@@ -109,6 +109,7 @@ inputs:
       Limitations of actions-oidc:
       - The credential is requested for one publisher (publisher-id, or read from vsix-file/manifest-file) and is valid for about 15 minutes
       - The policy lives on the Marketplace publisher, not on an Azure DevOps organization, so the credential only works for Marketplace operations. install and wait-for-installation talk to Azure DevOps organizations and are rejected: use entra-oidc or pat for those steps
+      - The Marketplace only accepts the credential for uploading, updating and reading extensions (publish, query-version, show, wait-for-validation, download-vsix). share, unshare and unpublish are rejected: use entra-oidc or pat for those steps
       - service-url must be unset or https://marketplace.visualstudio.com
       - The 'token' input is ignored
     required: false
