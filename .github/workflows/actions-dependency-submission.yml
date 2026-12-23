@@ -14,6 +14,9 @@ permissions: {}
 
 jobs:
   submit-actions-dependencies:
+    # Fork pull requests cannot submit snapshots with their read-only token,
+    # so dependency review would be missing the data it needs as well.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: write
