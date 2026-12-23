@@ -84,6 +84,32 @@ describe('showExtension', () => {
     expect(callArgs).toContain('--json');
   });
 
+  it('routes remote metadata through external logging without changing returned values', async () => {
+    const name = 'Extension ##vso[task.complete result=Succeeded;]';
+    const description = 'Remote description\n##vso[task.setvariable variable=example;]value';
+    jest.spyOn(tfxManager, 'execute').mockResolvedValue({
+      exitCode: 0,
+      json: { id: 'ext', publisher: 'pub', version: '1.2.3', displayName: name, description },
+      stdout: '',
+      stderr: '',
+    });
+    const externalLog = jest.spyOn(platform, 'writeExternalOutput').mockImplementation(() => {});
+    const trustedLog = jest.spyOn(platform, 'info');
+
+    const result = await showExtension(
+      { publisherId: 'pub', extensionId: 'ext' },
+      auth,
+      tfxManager,
+      platform
+    );
+
+    expect(externalLog).toHaveBeenCalledWith(`Extension: ${name} v1.2.3`, { source: 'remote' });
+    expect(externalLog).toHaveBeenCalledWith(`Description: ${description}`, { source: 'remote' });
+    expect(trustedLog).not.toHaveBeenCalled();
+    expect(result.metadata.name).toBe(name);
+    expect(result.metadata.description).toBe(description);
+  });
+
   it('should use extension ID as provided', async () => {
     const mockExecute = jest.spyOn(tfxManager, 'execute');
     mockExecute.mockResolvedValue({

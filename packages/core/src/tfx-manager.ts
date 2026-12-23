@@ -100,7 +100,9 @@ export class TfxManager {
   async resolve(): Promise<string> {
     // 1. In-memory cache (same process invocation)
     if (this.resolvedPath) {
-      this.platform.debug(`Using cached tfx path: ${this.resolvedPath}`);
+      this.platform.debugExternalOutput(`Using cached tfx path: ${this.resolvedPath}`, {
+        source: 'repository',
+      });
       return this.resolvedPath;
     }
 
@@ -118,14 +120,17 @@ export class TfxManager {
 
     // 4. Version spec - resolve to exact version first
     const exactVersion = await this.resolveVersionSpec(this.tfxVersion);
-    this.platform.info(
-      `Resolved tfx-cli version spec '${this.tfxVersion}' to exact version '${exactVersion}'`
+    this.platform.writeExternalOutput(
+      `Resolved tfx-cli version spec '${this.tfxVersion}' to exact version '${exactVersion}'`,
+      { source: 'childProcess' }
     );
 
     // 5. Check platform tool cache (cross-step reuse)
     const cachedPath = this.platform.findCachedTool('tfx-cli', exactVersion);
     if (cachedPath) {
-      this.platform.info(`Found cached tfx-cli@${exactVersion} at ${cachedPath}`);
+      this.platform.writeExternalOutput(`Found cached tfx-cli@${exactVersion} at ${cachedPath}`, {
+        source: 'repository',
+      });
       this.resolvedPath = this.getTfxExecutable(cachedPath);
       return this.resolvedPath;
     }
@@ -167,7 +172,10 @@ export class TfxManager {
         'tfx-cli.js'
       );
       if (await this.pathExists(jsEntrypoint)) {
-        this.platform.debug(`Resolved built-in tfx-cli JS entrypoint at: ${jsEntrypoint}`);
+        this.platform.debugExternalOutput(
+          `Resolved built-in tfx-cli JS entrypoint at: ${jsEntrypoint}`,
+          { source: 'repository' }
+        );
         return jsEntrypoint;
       }
     }
@@ -196,7 +204,9 @@ export class TfxManager {
     // Find tfx on PATH
     const tfxPath = await this.platform.which('tfx', true);
 
-    this.platform.debug(`Resolved tfx from PATH at: ${tfxPath}`);
+    this.platform.debugExternalOutput(`Resolved tfx from PATH at: ${tfxPath}`, {
+      source: 'repository',
+    });
     return tfxPath;
   }
 
@@ -207,7 +217,9 @@ export class TfxManager {
    * @returns Exact version string (e.g., "0.17.3")
    */
   private async resolveVersionSpec(versionSpec: string): Promise<string> {
-    this.platform.debug(`Resolving version spec: ${versionSpec}`);
+    this.platform.debugExternalOutput(`Resolving version spec: ${versionSpec}`, {
+      source: 'remote',
+    });
 
     try {
       // Use npm view to get the exact version
@@ -247,7 +259,10 @@ export class TfxManager {
         exactVersion = trimmed;
       }
 
-      this.platform.debug(`Resolved '${versionSpec}' to exact version '${exactVersion}'`);
+      this.platform.debugExternalOutput(
+        `Resolved '${versionSpec}' to exact version '${exactVersion}'`,
+        { source: 'childProcess' }
+      );
       return exactVersion;
     } catch (error) {
       const wrappedError = new Error(
@@ -267,7 +282,9 @@ export class TfxManager {
    * @param exactVersion - Exact version to download (e.g., "0.17.3")
    */
   private async downloadAndCache(exactVersion: string): Promise<string> {
-    this.platform.info(`Installing tfx-cli@${exactVersion} from npm...`);
+    this.platform.writeExternalOutput(`Installing tfx-cli@${exactVersion} from npm...`, {
+      source: 'childProcess',
+    });
 
     const npmPath = await this.platform.which('npm', true);
     const maxAttempts = 2;
@@ -284,8 +301,9 @@ export class TfxManager {
       await fs.mkdir(installDir, { recursive: true });
 
       try {
-        this.platform.debug(
-          `Running npm install tfx-cli@${exactVersion} in ${installDir} (attempt ${attempt}/${maxAttempts})`
+        this.platform.debugExternalOutput(
+          `Running npm install tfx-cli@${exactVersion} in ${installDir} (attempt ${attempt}/${maxAttempts})`,
+          { source: 'childProcess' }
         );
         const exitCode = await this.platform.exec(
           npmPath,
@@ -329,17 +347,24 @@ export class TfxManager {
           );
         }
 
-        this.platform.info(`Successfully installed tfx-cli@${exactVersion} with dependencies`);
+        this.platform.writeExternalOutput(
+          `Successfully installed tfx-cli@${exactVersion} with dependencies`,
+          { source: 'childProcess' }
+        );
 
         // Step 3: Make tfx executable on Unix systems
         await this.ensureExecutable(tfxPackageDir);
 
         // Step 4: Cache the entire node_modules directory structure
         // This preserves the full dependency tree for tfx to work correctly
-        this.platform.info(`Caching tfx-cli@${exactVersion}...`);
+        this.platform.writeExternalOutput(`Caching tfx-cli@${exactVersion}...`, {
+          source: 'childProcess',
+        });
         const nodeModulesDir = path.join(installDir, 'node_modules');
         const cachedDir = await this.platform.cacheDir(nodeModulesDir, 'tfx-cli', exactVersion);
-        this.platform.info(`Cached tfx-cli@${exactVersion} to ${cachedDir}`);
+        this.platform.writeExternalOutput(`Cached tfx-cli@${exactVersion} to ${cachedDir}`, {
+          source: 'repository',
+        });
 
         // Step 5: Return path to tfx executable
         // The tfx executable is in tfx-cli/bin/ within the cached node_modules
@@ -351,8 +376,9 @@ export class TfxManager {
 
         if (attempt < maxAttempts) {
           const delayMs = 2000 * attempt;
-          this.platform.warning(
-            `Installing tfx-cli@${exactVersion} failed (${message}); retrying in ${delayMs}ms...`
+          this.platform.warningExternalOutput(
+            `Installing tfx-cli@${exactVersion} failed (${message}); retrying in ${delayMs}ms...`,
+            { source: 'childProcess' }
           );
           await new Promise((resolve) => setTimeout(resolve, delayMs));
         }
@@ -362,10 +388,13 @@ export class TfxManager {
         // reused by a later attempt or left behind to confuse future runs.
         try {
           await this.platform.rmRF(installDir);
-          this.platform.debug(`Cleaned up temp directory: ${installDir}`);
+          this.platform.debugExternalOutput(`Cleaned up temp directory: ${installDir}`, {
+            source: 'repository',
+          });
         } catch (cleanupError) {
-          this.platform.warning(
-            `Failed to clean up temp directory ${installDir}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`
+          this.platform.warningExternalOutput(
+            `Failed to clean up temp directory ${installDir}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`,
+            { source: 'repository' }
           );
         }
       }
@@ -375,8 +404,9 @@ export class TfxManager {
     // clear, actionable error that points at the real underlying cause(s)
     // rather than a bare "exit code 1".
     const diagnostics = attemptFailures.join(' | ');
-    this.platform.warning(
-      `Failed to install tfx-cli@${exactVersion} after ${maxAttempts} attempt(s): ${diagnostics}`
+    this.platform.warningExternalOutput(
+      `Failed to install tfx-cli@${exactVersion} after ${maxAttempts} attempt(s): ${diagnostics}`,
+      { source: 'childProcess' }
     );
     this.platform.warning('Falling back to tfx from PATH');
 
@@ -407,9 +437,11 @@ export class TfxManager {
     try {
       const tfxBin = path.join(tfxPackageDir, 'bin', 'tfx');
       await fs.chmod(tfxBin, 0o755);
-      this.platform.debug(`Made tfx executable: ${tfxBin}`);
+      this.platform.debugExternalOutput(`Made tfx executable: ${tfxBin}`, { source: 'repository' });
     } catch (error) {
-      this.platform.warning(`Failed to chmod tfx: ${error}`);
+      this.platform.warningExternalOutput(`Failed to chmod tfx: ${error}`, {
+        source: 'repository',
+      });
     }
   }
 
@@ -432,15 +464,15 @@ export class TfxManager {
   }
 
   private logCapturedOutput(streamName: 'stdout' | 'stderr', content: string): void {
-    this.platform.debug(`Captured tfx ${streamName}:`);
+    this.platform.debugExternalOutput(`Captured tfx ${streamName}:`, { source: 'childProcess' });
     const normalized = content.replace(/\r\n/g, '\n').trim();
     if (!normalized) {
-      this.platform.debug(`[tfx ${streamName}] <empty>`);
+      this.platform.debugExternalOutput(`[tfx ${streamName}] <empty>`, { source: 'childProcess' });
       return;
     }
 
     normalized.split('\n').forEach((line) => {
-      this.platform.debug(`[tfx ${streamName}] ${line}`);
+      this.platform.debugExternalOutput(`[tfx ${streamName}] ${line}`, { source: 'childProcess' });
     });
   }
 
@@ -448,9 +480,10 @@ export class TfxManager {
     const combined = `${stdout}\n${stderr}`;
     if (isTransientServiceUnavailable(combined)) {
       const ref = /Ref A:\s*([0-9A-F]+)/i.exec(combined)?.[1];
-      this.platform.error(
+      this.platform.errorExternalOutput(
         `Azure DevOps Marketplace reported the service is unavailable (transient outage)` +
-          `${ref ? ` [Ref A: ${ref}]` : ''}. Re-run the job later.`
+          `${ref ? ` [Ref A: ${ref}]` : ''}. Re-run the job later.`,
+        { source: 'childProcess' }
       );
       return;
     }
@@ -473,7 +506,7 @@ export class TfxManager {
       }
 
       seen.add(trimmed);
-      this.platform.error(trimmed);
+      this.platform.errorExternalOutput(trimmed, { source: 'childProcess' });
     }
   }
 
@@ -495,9 +528,10 @@ export class TfxManager {
         return result;
       }
       const delayMs = TRANSIENT_BASE_DELAY_MS * 2 ** (attempt - 1);
-      this.platform.warning(
+      this.platform.warningExternalOutput(
         `Azure DevOps Marketplace reported the service is temporarily unavailable. ` +
-          `Retrying in ${Math.round(delayMs / 1000)}s (attempt ${attempt + 1}/${maxAttempts})...`
+          `Retrying in ${Math.round(delayMs / 1000)}s (attempt ${attempt + 1}/${maxAttempts})...`,
+        { source: 'childProcess' }
       );
       await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
@@ -513,8 +547,12 @@ export class TfxManager {
     // Add JSON output flags if requested
     const finalArgs = [...args];
     let jsonStream: JsonOutputStream | undefined;
-    const stdoutStream = new TextCaptureStream((msg) => this.platform.debug(msg));
-    const stderrStream = new TextCaptureStream((msg) => this.platform.debug(msg));
+    const stdoutStream = new TextCaptureStream((msg) =>
+      this.platform.debugExternalOutput(msg, { source: 'childProcess' })
+    );
+    const stderrStream = new TextCaptureStream((msg) =>
+      this.platform.debugExternalOutput(msg, { source: 'childProcess' })
+    );
 
     if (options?.captureJson) {
       // Add tfx flags for JSON output
@@ -526,7 +564,9 @@ export class TfxManager {
       }
 
       // Create JSON output stream
-      jsonStream = new JsonOutputStream((msg) => this.platform.debug(msg));
+      jsonStream = new JsonOutputStream((msg) =>
+        this.platform.debugExternalOutput(msg, { source: 'childProcess' })
+      );
     }
 
     // Build exec options
@@ -554,7 +594,9 @@ export class TfxManager {
       executableArgs = [tfxPath, ...finalArgs];
     }
 
-    this.platform.debug(`Executing: ${executable} ${executableArgs.join(' ')}`);
+    this.platform.debugExternalOutput(`Executing: ${executable} ${executableArgs.join(' ')}`, {
+      source: 'childProcess',
+    });
     const exitCode = await this.platform.exec(executable, executableArgs, execOptions);
 
     // Parse JSON if captured

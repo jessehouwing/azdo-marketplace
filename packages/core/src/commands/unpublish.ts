@@ -54,7 +54,10 @@ export async function unpublishExtension(
 ): Promise<UnpublishResult> {
   const identity = await resolveExtensionIdentity(options, platform, 'unpublish');
 
-  platform.info(`Unpublishing extension ${identity.publisherId}.${identity.extensionId}...`);
+  platform.writeExternalOutput(
+    `Unpublishing extension ${identity.publisherId}.${identity.extensionId}...`,
+    { source: options.publisherId && options.extensionId ? 'remote' : 'repository' }
+  );
 
   const extensionId = identity.extensionId;
 
@@ -84,11 +87,16 @@ export async function unpublishExtension(
   const result = await tfx.execute(args.build(), { captureJson: true });
 
   if (result.exitCode !== 0) {
-    platform.error(`tfx exited with code ${result.exitCode}`);
+    platform.errorExternalOutput(`tfx exited with code ${result.exitCode}`, {
+      source: 'childProcess',
+    });
     throw new Error(`tfx extension unpublish failed with exit code ${result.exitCode}`);
   }
 
-  platform.info(`Successfully unpublished extension: ${identity.publisherId}.${extensionId}`);
+  platform.writeExternalOutput(
+    `Successfully unpublished extension: ${identity.publisherId}.${extensionId}`,
+    { source: options.publisherId && options.extensionId ? 'remote' : 'repository' }
+  );
 
   return {
     success: true,

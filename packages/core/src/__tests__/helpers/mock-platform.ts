@@ -7,7 +7,12 @@ import { statSync } from 'fs';
 import fs from 'fs/promises';
 import { tmpdir } from 'os';
 import path, { dirname } from 'path';
-import type { ExecOptions, IPlatformAdapter, TaskResult } from '../../platform.js';
+import type {
+  ExecOptions,
+  ExternalOutputOptions,
+  IPlatformAdapter,
+  TaskResult,
+} from '../../platform.js';
 
 /**
  * Mock platform adapter for testing
@@ -96,6 +101,22 @@ export class MockPlatformAdapter implements IPlatformAdapter {
 
   error(message: string): void {
     this.errorMessages.push(message);
+  }
+
+  writeExternalOutput(message: string, _options: ExternalOutputOptions): void {
+    this.info(message);
+  }
+
+  debugExternalOutput(message: string, _options: ExternalOutputOptions): void {
+    this.debug(message);
+  }
+
+  warningExternalOutput(message: string, _options: ExternalOutputOptions): void {
+    this.warning(message);
+  }
+
+  errorExternalOutput(message: string, _options: ExternalOutputOptions): void {
+    this.error(message);
   }
 
   isDebugEnabled(): boolean {

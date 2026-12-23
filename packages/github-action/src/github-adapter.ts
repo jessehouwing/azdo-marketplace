@@ -5,6 +5,7 @@ import * as io from '@actions/io';
 import * as tc from '@actions/tool-cache';
 import {
   ExecOptions,
+  ExternalOutputOptions,
   IPlatformAdapter,
   normalizeInput,
   TaskResult,
@@ -91,6 +92,26 @@ export class GitHubAdapter implements IPlatformAdapter {
 
   error(message: string): void {
     core.error(message);
+  }
+
+  writeExternalOutput(message: string, options: ExternalOutputOptions): void {
+    void options; // Actions core has no source-aware logging API.
+    this.info(message);
+  }
+
+  debugExternalOutput(message: string, options: ExternalOutputOptions): void {
+    void options;
+    this.debug(message);
+  }
+
+  warningExternalOutput(message: string, options: ExternalOutputOptions): void {
+    void options;
+    this.warning(message);
+  }
+
+  errorExternalOutput(message: string, options: ExternalOutputOptions): void {
+    void options;
+    this.error(message);
   }
 
   isDebugEnabled(): boolean {

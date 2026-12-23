@@ -84,10 +84,16 @@ export async function waitForValidation(
   const identity = await resolveExtensionIdentity(options, platform, 'wait-for-validation');
   const resolvedVersion = options.extensionVersion || identity.version;
 
-  platform.info(
+  platform.writeExternalOutput(
     `Validating extension ${identity.publisherId}.${identity.extensionId}` +
       (resolvedVersion ? ` v${resolvedVersion}` : '') +
-      '...'
+      '...',
+    {
+      source:
+        options.publisherId && options.extensionId && (!resolvedVersion || options.extensionVersion)
+          ? 'remote'
+          : 'repository',
+    }
   );
 
   const extensionId = identity.extensionId;
@@ -104,7 +110,9 @@ export async function waitForValidation(
 
   while (attempts < maxRetries) {
     attempts++;
-    platform.info(`Validation attempt ${attempts}/${maxRetries}...`);
+    platform.writeExternalOutput(`Validation attempt ${attempts}/${maxRetries}...`, {
+      source: 'remote',
+    });
 
     // Build tfx arguments
     const args = new ArgBuilder()
@@ -169,7 +177,9 @@ export async function waitForValidation(
             platform.info('⏳ Validation pending, retrying...');
             // Wait before retry
             if (attempts < maxRetries) {
-              platform.debug(`Waiting ${pollingIntervalSeconds}s before retry...`);
+              platform.debugExternalOutput(`Waiting ${pollingIntervalSeconds}s before retry...`, {
+                source: 'remote',
+              });
               await sleep(pollingIntervalMs);
             }
             break;
@@ -177,7 +187,9 @@ export async function waitForValidation(
           case 'failed':
           case 'error':
             logValidationFailureDetails(json, platform);
-            platform.error(`✗ Extension validation failed: ${lastStatus}`);
+            platform.errorExternalOutput(`✗ Extension validation failed: ${lastStatus}`, {
+              source: 'remote',
+            });
             return {
               status: lastStatus,
               isValid: false,
@@ -188,7 +200,9 @@ export async function waitForValidation(
             };
 
           default:
-            platform.warning(`Unknown validation status: ${lastStatus}`);
+            platform.warningExternalOutput(`Unknown validation status: ${lastStatus}`, {
+              source: 'remote',
+            });
             break;
         }
       } else {
@@ -209,7 +223,9 @@ export async function waitForValidation(
       }
 
       const errorMessage = err instanceof Error ? err.message : String(err);
-      platform.error(`Validation attempt ${attempts} failed: ${errorMessage}`);
+      platform.errorExternalOutput(`Validation attempt ${attempts} failed: ${errorMessage}`, {
+        source: 'remote',
+      });
       if (attempts >= maxRetries) {
         throw err;
       }
@@ -219,8 +235,9 @@ export async function waitForValidation(
   }
 
   // Max retries reached
-  platform.error(
-    `✗ Extension validation timed out after ${attempts} attempts (status: ${lastStatus})`
+  platform.errorExternalOutput(
+    `✗ Extension validation timed out after ${attempts} attempts (status: ${lastStatus})`,
+    { source: 'remote' }
   );
   return {
     status: lastStatus,
@@ -268,7 +285,7 @@ function logValidationFailureDetails(json: any, platform: IPlatformAdapter): voi
 
   if (!parsed?.results?.length) {
     if (typeof json.message === 'string' && json.message.trim().length > 0) {
-      platform.error(`Validation message: ${json.message}`);
+      platform.errorExternalOutput(`Validation message: ${json.message}`, { source: 'remote' });
     }
     return;
   }
@@ -282,9 +299,9 @@ function logValidationFailureDetails(json: any, platform: IPlatformAdapter): voi
     const line = `${icon} ${source}: ${message}`;
 
     if (isSuccess) {
-      platform.info(line);
+      platform.writeExternalOutput(line, { source: 'remote' });
     } else {
-      platform.error(line);
+      platform.errorExternalOutput(line, { source: 'remote' });
     }
   }
 }

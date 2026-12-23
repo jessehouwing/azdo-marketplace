@@ -155,7 +155,7 @@ async function run(): Promise<void> {
       throw new Error('Operation is required');
     }
 
-    platform.debug(`Starting operation: ${operation}`);
+    platform.debugExternalOutput(`Starting operation: ${operation}`, { source: 'remote' });
 
     // Validate common inputs early to fail fast
     const publisherId = platform.getInput('publisher-id');
@@ -473,7 +473,7 @@ async function runPublish(
     platform.setOutput('vsix-file-name', basename(result.vsixFile));
   }
 
-  platform.debug(`Published: ${JSON.stringify(result)}`);
+  platform.debugExternalOutput(`Published: ${JSON.stringify(result)}`, { source: 'remote' });
 }
 
 async function runUnpublish(

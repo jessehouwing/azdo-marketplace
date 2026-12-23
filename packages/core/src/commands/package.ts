@@ -170,8 +170,9 @@ export async function packageExtension(
       if (shouldUpdateTaskVersion) {
         if (resolvedTaskUpdateOptions.extensionVersion) {
           if (resolvedTaskUpdateOptions.extensionVersion.split('.').length > 3) {
-            platform.warning(
-              `Version '${resolvedTaskUpdateOptions.extensionVersion}' contains a 4-part revision which is not supported in task.json (Major, Minor, Patch only). The revision part will be ignored when updating task versions.`
+            platform.warningExternalOutput(
+              `Version '${resolvedTaskUpdateOptions.extensionVersion}' contains a 4-part revision which is not supported in task.json (Major, Minor, Patch only). The revision part will be ignored when updating task versions.`,
+              { source: 'repository' }
             );
           }
           await editor.updateAllTaskVersions(
@@ -208,7 +209,9 @@ export async function packageExtension(
       // Get overrides file path if generated
       const overridesPath = writer.getOverridesPath();
       if (overridesPath) {
-        platform.debug(`Using overrides file: ${overridesPath}`);
+        platform.debugExternalOutput(`Using overrides file: ${overridesPath}`, {
+          source: 'repository',
+        });
         args.option('--overrides-file', overridesPath);
       } else if (options.overridesFile) {
         args.option('--overrides-file', options.overridesFile);
@@ -222,7 +225,9 @@ export async function packageExtension(
 
       platform.info('Task manifests updated successfully');
     } catch (err: unknown) {
-      platform.error(`Failed to update task manifests: ${(err as Error).message}`);
+      platform.errorExternalOutput(`Failed to update task manifests: ${(err as Error).message}`, {
+        source: 'repository',
+      });
       throw err;
     }
   }
@@ -237,9 +242,13 @@ export async function packageExtension(
 
     if (result.exitCode !== 0) {
       const details = (result.stderr || result.stdout || '').trim();
-      platform.error(`tfx exited with code ${result.exitCode}`);
+      platform.errorExternalOutput(`tfx exited with code ${result.exitCode}`, {
+        source: 'childProcess',
+      });
       if (details) {
-        platform.debug(`tfx extension create details: ${details}`);
+        platform.debugExternalOutput(`tfx extension create details: ${details}`, {
+          source: 'childProcess',
+        });
       }
       throw new Error(
         `tfx extension create failed with exit code ${result.exitCode}${
@@ -256,7 +265,7 @@ export async function packageExtension(
 
     platform.setVariable('vsixFile', json.path, false, true);
 
-    platform.info(`Packaged extension: ${json.path}`);
+    platform.writeExternalOutput(`Packaged extension: ${json.path}`, { source: 'childProcess' });
 
     return {
       vsixFile: json.path,

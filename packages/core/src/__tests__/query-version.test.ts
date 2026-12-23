@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { AuthCredentials } from '../auth.js';
+import { FilesystemManifestReader } from '../filesystem-manifest-reader.js';
 import { queryVersion, versionSourceNeedsMarketplace } from '../commands/query-version.js';
 import { TfxManager } from '../tfx-manager.js';
 import { MockPlatformAdapter } from './helpers/mock-platform.js';
@@ -19,6 +20,41 @@ describe('queryVersion', () => {
       token: 'test-token',
     };
   });
+
+  it.each(['marketplace', 'manifest', 'literal'] as const)(
+    'retains the originating source when logging the winning %s version',
+    async (source) => {
+      const metadata = { publisher: 'pub', extensionId: 'ext', version: '1.2.3' };
+      const log = jest.spyOn(platform, 'writeExternalOutput');
+      jest.spyOn(tfxManager, 'execute').mockResolvedValue({
+        exitCode: 0,
+        json: metadata,
+        stdout: '',
+        stderr: '',
+      });
+      const readManifest = jest
+        .spyOn(FilesystemManifestReader.prototype, 'getMetadata')
+        .mockResolvedValue(metadata);
+      try {
+        await queryVersion(
+          {
+            publisherId: 'pub',
+            extensionId: 'ext',
+            versionSource: [source === 'literal' ? '1.2.3' : source],
+          },
+          source === 'marketplace' ? auth : undefined,
+          tfxManager,
+          platform
+        );
+
+        expect(log).toHaveBeenLastCalledWith(`Resolved version    : 1.2.3 (from ${source})`, {
+          source: source === 'manifest' ? 'repository' : 'remote',
+        });
+      } finally {
+        readManifest.mockRestore();
+      }
+    }
+  );
 
   describe('marketplace source with marketplaceVersionAction', () => {
     it('returns marketplace version when action is None', async () => {

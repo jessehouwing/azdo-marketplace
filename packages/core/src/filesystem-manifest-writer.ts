@@ -106,7 +106,9 @@ export class FilesystemManifestWriter {
       if (mod.type === 'modify' && mod.content) {
         const absolutePath = path.isAbsolute(filePath) ? filePath : path.join(rootFolder, filePath);
 
-        this.platform.debug(`Writing file: ${absolutePath}`);
+        this.platform.debugExternalOutput(`Writing file: ${absolutePath}`, {
+          source: 'repository',
+        });
         await writeFile(absolutePath, new Uint8Array(mod.content));
       }
     }
@@ -158,8 +160,9 @@ export class FilesystemManifestWriter {
           }
         }
 
-        this.platform.debug(
-          `Writing task manifest: taskPath='${taskPath}', actualPath='${actualPath}'`
+        this.platform.debugExternalOutput(
+          `Writing task manifest: taskPath='${taskPath}', actualPath='${actualPath}'`,
+          { source: 'repository' }
         );
 
         // Resolve absolute path
@@ -169,7 +172,9 @@ export class FilesystemManifestWriter {
 
         const taskJsonPath = path.join(absoluteTaskPath, 'task.json');
 
-        this.platform.debug(`Writing to file: ${taskJsonPath}`);
+        this.platform.debugExternalOutput(`Writing to file: ${taskJsonPath}`, {
+          source: 'repository',
+        });
         const manifestJson = JSON.stringify(manifest, null, 2) + '\n';
         await writeFile(taskJsonPath, manifestJson, 'utf-8');
       }
@@ -193,7 +198,9 @@ export class FilesystemManifestWriter {
       throw new Error('Extension manifest path not resolved');
     }
 
-    this.platform.debug(`Writing extension manifest: ${manifestPath}`);
+    this.platform.debugExternalOutput(`Writing extension manifest: ${manifestPath}`, {
+      source: 'repository',
+    });
     await this.writeManifestAtPath(manifestPath, manifest);
   }
 
@@ -221,7 +228,10 @@ export class FilesystemManifestWriter {
 
     // Write remaining synchronized manifests without extension-level overrides.
     for (const [manifestPath, manifest] of synchronizedByPath) {
-      this.platform.debug(`Writing synchronized extension manifest: ${manifestPath}`);
+      this.platform.debugExternalOutput(
+        `Writing synchronized extension manifest: ${manifestPath}`,
+        { source: 'repository' }
+      );
       await this.writeManifestAtPath(manifestPath, manifest);
     }
   }
@@ -325,8 +335,9 @@ export class FilesystemManifestWriter {
       return [];
     }
 
-    this.platform.info(
-      `Synchronized binary file entries in extension manifests (removed ${totalRemovedCount}, added ${totalAddedCount})`
+    this.platform.writeExternalOutput(
+      `Synchronized binary file entries in extension manifests (removed ${totalRemovedCount}, added ${totalAddedCount})`,
+      { source: 'repository' }
     );
     return changedManifests;
   }
@@ -496,11 +507,15 @@ export class FilesystemManifestWriter {
 
     this.overridesPath = resolvedOverridesPath;
 
-    this.platform.debug(`Writing overrides file: ${this.overridesPath}`);
+    this.platform.debugExternalOutput(`Writing overrides file: ${this.overridesPath}`, {
+      source: 'repository',
+    });
     const overridesJson = JSON.stringify(mergedOverrides, null, 2) + '\n';
     await writeFile(this.overridesPath, overridesJson, 'utf-8');
 
-    this.platform.info(`Generated overrides file: ${this.overridesPath}`);
+    this.platform.writeExternalOutput(`Generated overrides file: ${this.overridesPath}`, {
+      source: 'repository',
+    });
   }
 
   /**

@@ -70,6 +70,6 @@ export async function downloadVsix(
   } finally {
     await rm(staging, { recursive: true, force: true });
   }
-  platform.info(`Downloaded VSIX: ${vsixFile}`);
+  platform.writeExternalOutput(`Downloaded VSIX: ${vsixFile}`, { source: 'repository' });
   return { vsixFile };
 }

@@ -1,5 +1,6 @@
 import { TaskResult } from '@extension-tasks/core';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import externalOutput from 'azure-pipelines-task-lib/externaloutput.js';
 import taskInternal from 'azure-pipelines-task-lib/internal.js';
 import { promises as fs } from 'fs';
 import { tmpdir } from 'os';
@@ -53,6 +54,54 @@ describe('AzdoAdapter', () => {
 
     expect(spy).toHaveBeenCalledWith('hello');
   });
+
+  describe.each(['remote', 'repository', 'childProcess'] as const)(
+    'external source %s',
+    (source) => {
+      it.each([
+        ['writeExternalOutput', ''],
+        ['debugExternalOutput', '##vso[task.debug]'],
+        ['warningExternalOutput', '##vso[task.issue type=warning;'],
+        ['errorExternalOutput', '##vso[task.issue type=error;'],
+      ] as const)(
+        'filters external commands through %s without losing the log level',
+        (method, prefix) => {
+          let output = '';
+          const spy = jest.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+            output += String(chunk);
+            return true;
+          });
+
+          try {
+            const delegate = jest.spyOn(externalOutput, method);
+            const message = 'version 1.2.3\n##vso[task.complete result=Succeeded;]injected ##vso[';
+            try {
+              adapter[method](message, { source });
+
+              expect(delegate).toHaveBeenCalledWith(
+                method === 'writeExternalOutput' ? `${message}\n` : message,
+                { source }
+              );
+            } finally {
+              delegate.mockRestore();
+            }
+
+            expect(output.startsWith(prefix)).toBe(true);
+            expect(output).toContain('version 1.2.3');
+            expect(output).toContain('##_vso[task.complete result=Succeeded;]injected ##_vso[');
+            expect(output).not.toContain('\n##vso[task.complete');
+            if (method === 'writeExternalOutput') {
+              expect(output).toBe(
+                'version 1.2.3\n##_vso[task.complete result=Succeeded;]injected ##_vso[\n'
+              );
+            }
+          } finally {
+            spy.mockRestore();
+          }
+        }
+      );
+    }
+  );
 
   it('maps warning setResult without throwing', () => {
     expect(() => adapter.setResult(TaskResult.Warning, 'warning')).not.toThrow();

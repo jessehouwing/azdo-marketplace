@@ -25,6 +25,11 @@ export interface ExecResult {
   stderr: string;
 }
 
+export interface ExternalOutputOptions {
+  /** Origin for attribution only; filtering is identical for every source. */
+  source: 'remote' | 'repository' | 'childProcess';
+}
+
 /**
  * Platform adapter interface
  * Implementations provide platform-specific functionality for Azure Pipelines or GitHub Actions
@@ -46,6 +51,14 @@ export interface IPlatformAdapter {
   info(message: string): void;
   warning(message: string): void;
   error(message: string): void;
+  /** Logs an external value as an info line, filtering agent commands where supported. */
+  writeExternalOutput(message: string, options: ExternalOutputOptions): void;
+  /** Logs an external value as debug output, filtering agent commands where supported. */
+  debugExternalOutput(message: string, options: ExternalOutputOptions): void;
+  /** Logs an external value as a warning, filtering agent commands where supported. */
+  warningExternalOutput(message: string, options: ExternalOutputOptions): void;
+  /** Logs an external value as an error, filtering agent commands where supported. */
+  errorExternalOutput(message: string, options: ExternalOutputOptions): void;
   isDebugEnabled(): boolean;
 
   // ===== Execution =====
