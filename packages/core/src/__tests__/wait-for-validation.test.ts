@@ -866,6 +866,39 @@ describe('waitForValidation', () => {
     expect(platform.warningMessages).toContain('No status in validation response');
   });
 
+  it.each([
+    [
+      'has no status',
+      { exitCode: 1, json: undefined, stdout: 'error: socket hang up', stderr: '' },
+    ],
+    ['has an unknown status', { exitCode: 0, json: { status: 'mystery' }, stdout: '', stderr: '' }],
+  ])('should wait for the polling interval when the response %s', async (_case, response) => {
+    const callTimes: number[] = [];
+    jest.spyOn(tfxManager, 'execute').mockImplementation(async () => {
+      callTimes.push(performance.now());
+      return callTimes.length === 1
+        ? response
+        : { exitCode: 0, json: { status: 'success' }, stdout: '', stderr: '' };
+    });
+
+    const result = await waitForValidation(
+      {
+        publisherId: 'pub',
+        extensionId: 'ext',
+        timeoutMinutes: 0.01,
+        pollingIntervalSeconds: 0.2,
+      },
+      auth,
+      tfxManager,
+      platform
+    );
+
+    expect(result.isValid).toBe(true);
+    expect(result.attempts).toBe(2);
+    // Allow for timer rounding.
+    expect(callTimes[1] - callTimes[0]).toBeGreaterThanOrEqual(150);
+  });
+
   it('should throw after repeated execution exceptions at max retries', async () => {
     const mockExecute = jest.spyOn(tfxManager, 'execute');
     mockExecute.mockRejectedValue(new Error('transient failure'));
