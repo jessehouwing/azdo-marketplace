@@ -175,13 +175,6 @@ export async function waitForValidation(
 
           case 'pending':
             platform.info('⏳ Validation pending, retrying...');
-            // Wait before retry
-            if (attempts < maxRetries) {
-              platform.debugExternalOutput(`Waiting ${pollingIntervalSeconds}s before retry...`, {
-                source: 'remote',
-              });
-              await sleep(pollingIntervalMs);
-            }
             break;
 
           case 'failed':
@@ -229,7 +222,13 @@ export async function waitForValidation(
       if (attempts >= maxRetries) {
         throw err;
       }
-      // Wait before retry
+    }
+
+    // Wait before every retry, also when the response had no usable status
+    if (attempts < maxRetries) {
+      platform.debugExternalOutput(`Waiting ${pollingIntervalSeconds}s before retry...`, {
+        source: 'remote',
+      });
       await sleep(pollingIntervalMs);
     }
   }

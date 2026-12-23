@@ -423,6 +423,65 @@ describe('waitForInstallation', () => {
     nowSpy.mockRestore();
   });
 
+  it.each(['no tasks', 'undiscovered task', 'missing version', 'transient error'])(
+    'waits before retrying after %s',
+    async (scenario) => {
+      jest.useFakeTimers();
+      try {
+        const installedTask = {
+          name: 'Task1',
+          id: 'task-1',
+          version: { major: 1, minor: 0, patch: 0 },
+        };
+        getTaskDefinitionsMock.mockResolvedValue([installedTask]);
+        const expectedTasks =
+          scenario === 'no tasks'
+            ? undefined
+            : [
+                {
+                  name: 'Task1',
+                  versions: ['1.0.0'],
+                  ...(scenario === 'missing version' && { id: 'task-1' }),
+                },
+              ];
+        const firstPoll =
+          scenario === 'missing version'
+            ? taskAgentApiBaseGetTaskDefinitionsMock
+            : getTaskDefinitionsMock;
+        if (scenario === 'transient error') {
+          firstPoll.mockRejectedValueOnce(new Error('Temporary failure'));
+        } else {
+          firstPoll.mockResolvedValueOnce([]);
+        }
+
+        const resultPromise = waitForInstallation(
+          {
+            publisherId: 'pub',
+            extensionId: 'ext',
+            accounts: ['https://dev.azure.com/org1'],
+            expectedTasks,
+            timeoutMinutes: 1,
+            pollingIntervalSeconds: 2,
+          },
+          auth,
+          platform
+        );
+
+        await jest.advanceTimersByTimeAsync(0);
+        expect(firstPoll).toHaveBeenCalledTimes(1);
+        await jest.advanceTimersByTimeAsync(1999);
+        expect(firstPoll).toHaveBeenCalledTimes(1);
+        await jest.advanceTimersByTimeAsync(1);
+        expect((await resultPromise).success).toBe(true);
+        expect(firstPoll).toHaveBeenCalledTimes(
+          scenario === 'undiscovered task' || scenario === 'transient error' ? 3 : 2
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+    }
+  );
+
   it('returns success with discovered tasks when no expected tasks are provided', async () => {
     getTaskDefinitionsMock.mockResolvedValue([
       {
