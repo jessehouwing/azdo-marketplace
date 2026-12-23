@@ -1,5 +1,5 @@
 import { TaskResult } from '@extension-tasks/core';
-import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { promises as fs } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -72,6 +72,39 @@ describe('GitHubAdapter', () => {
 
     expect(result).toBe('abc');
   });
+
+  describe.each(['remote', 'repository', 'childProcess'] as const)(
+    'external source %s',
+    (source) => {
+      it.each([
+        ['writeExternalOutput', 'info'],
+        ['debugExternalOutput', 'debug'],
+        ['warningExternalOutput', 'warning'],
+        ['errorExternalOutput', 'error'],
+      ] as const)('preserves existing Actions logging through %s', (externalMethod, method) => {
+        let output = '';
+        const spy = jest.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+          output += String(chunk);
+          return true;
+        });
+        const message = 'version 1.2.3\n::error::external value ##vso[task.complete]';
+
+        try {
+          adapter[method](message);
+          const expectedOutput = output;
+          output = '';
+
+          adapter[externalMethod](message, { source });
+
+          expect(output).toBe(expectedOutput);
+          expect(output).toContain('version 1.2.3');
+          expect(output).toContain('##vso[task.complete]');
+        } finally {
+          spy.mockRestore();
+        }
+      });
+    }
+  );
 
   it('rejects unsafe Windows batch arguments before launching the command', async () => {
     if (process.platform !== 'win32') return;

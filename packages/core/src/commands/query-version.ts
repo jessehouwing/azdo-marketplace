@@ -129,19 +129,24 @@ async function resolveIdentity(
       if (!options.vsixFile) {
         throw new Error('vsix-file is required when use is "vsix".');
       }
-      platform.debug(
-        `Publisher ID or Extension ID not specified, reading from VSIX: ${options.vsixFile}.`
+      platform.debugExternalOutput(
+        `Publisher ID or Extension ID not specified, reading from VSIX: ${options.vsixFile}.`,
+        { source: 'repository' }
       );
       const reader = await VsixReader.open(options.vsixFile);
       try {
         const metadata = await reader.getMetadata();
         if (!publisherId) {
           publisherId = metadata.publisher;
-          platform.debug(`Using publisher ID from VSIX: ${publisherId}`);
+          platform.debugExternalOutput(`Using publisher ID from VSIX: ${publisherId}`, {
+            source: 'repository',
+          });
         }
         if (!extensionId) {
           extensionId = metadata.extensionId;
-          platform.debug(`Using extension ID from VSIX: ${extensionId}`);
+          platform.debugExternalOutput(`Using extension ID from VSIX: ${extensionId}`, {
+            source: 'repository',
+          });
         }
       } finally {
         await reader.close();
@@ -153,8 +158,9 @@ async function resolveIdentity(
           : ['vss-extension.json'];
       const rootFolder = options.rootFolder || cwd();
 
-      platform.debug(
-        `Publisher ID or Extension ID not specified, reading from manifest (rootFolder: ${rootFolder}, globs: ${manifestGlobs.join(', ')}).`
+      platform.debugExternalOutput(
+        `Publisher ID or Extension ID not specified, reading from manifest (rootFolder: ${rootFolder}, globs: ${manifestGlobs.join(', ')}).`,
+        { source: 'repository' }
       );
 
       const reader = new FilesystemManifestReader({ rootFolder, manifestGlobs, platform });
@@ -162,11 +168,15 @@ async function resolveIdentity(
         const metadata = await reader.getMetadata();
         if (!publisherId) {
           publisherId = metadata.publisher;
-          platform.debug(`Using publisher ID from manifest: ${publisherId}`);
+          platform.debugExternalOutput(`Using publisher ID from manifest: ${publisherId}`, {
+            source: 'repository',
+          });
         }
         if (!extensionId) {
           extensionId = metadata.extensionId;
-          platform.debug(`Using extension ID from manifest: ${extensionId}`);
+          platform.debugExternalOutput(`Using extension ID from manifest: ${extensionId}`, {
+            source: 'repository',
+          });
         }
       } finally {
         await reader.close();
@@ -247,24 +257,29 @@ export async function queryVersion(
           marketplaceVersion = version;
           const incrementedVersion = applyVersionAction(version, marketplaceVersionAction);
 
-          platform.info(`Marketplace version : ${version}`);
+          platform.writeExternalOutput(`Marketplace version : ${version}`, { source: 'remote' });
           if (incrementedVersion !== version) {
-            platform.info(`After ${marketplaceVersionAction}   : ${incrementedVersion}`);
+            platform.writeExternalOutput(
+              `After ${marketplaceVersionAction}   : ${incrementedVersion}`,
+              { source: 'remote' }
+            );
           }
 
           if (parseSemver(incrementedVersion)) {
             candidates.push({ version: incrementedVersion, source: 'marketplace' });
           } else {
-            platform.warning(
-              `Marketplace version '${incrementedVersion}' is not valid semver; skipping.`
+            platform.warningExternalOutput(
+              `Marketplace version '${incrementedVersion}' is not valid semver; skipping.`,
+              { source: 'remote' }
             );
           }
         }
       } catch (error) {
         // Extension not found (first publish) — skip marketplace source
         const message = error instanceof Error ? error.message : String(error);
-        platform.warning(
-          `Could not query marketplace version: ${message}. Skipping marketplace source.`
+        platform.warningExternalOutput(
+          `Could not query marketplace version: ${message}. Skipping marketplace source.`,
+          { source: 'remote' }
         );
       }
     } else if (keyword === 'manifest') {
@@ -279,11 +294,14 @@ export async function queryVersion(
         try {
           const metadata = await reader.getMetadata();
           if (metadata.version && parseSemver(metadata.version)) {
-            platform.info(`Manifest version    : ${metadata.version}`);
+            platform.writeExternalOutput(`Manifest version    : ${metadata.version}`, {
+              source: 'repository',
+            });
             candidates.push({ version: metadata.version, source: 'manifest' });
           } else {
-            platform.debug(
-              `Manifest version '${metadata.version ?? ''}' is not valid semver; skipping.`
+            platform.debugExternalOutput(
+              `Manifest version '${metadata.version ?? ''}' is not valid semver; skipping.`,
+              { source: 'repository' }
             );
           }
         } finally {
@@ -291,7 +309,10 @@ export async function queryVersion(
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        platform.warning(`Could not read manifest version: ${message}. Skipping manifest source.`);
+        platform.warningExternalOutput(
+          `Could not read manifest version: ${message}. Skipping manifest source.`,
+          { source: 'repository' }
+        );
       }
     } else if (keyword === 'vsix') {
       if (!options.vsixFile) {
@@ -302,11 +323,14 @@ export async function queryVersion(
           try {
             const metadata = await reader.getMetadata();
             if (metadata.version && parseSemver(metadata.version)) {
-              platform.info(`VSIX version        : ${metadata.version}`);
+              platform.writeExternalOutput(`VSIX version        : ${metadata.version}`, {
+                source: 'repository',
+              });
               candidates.push({ version: metadata.version, source: 'vsix' });
             } else {
-              platform.debug(
-                `VSIX version '${metadata.version ?? ''}' is not valid semver; skipping.`
+              platform.debugExternalOutput(
+                `VSIX version '${metadata.version ?? ''}' is not valid semver; skipping.`,
+                { source: 'repository' }
               );
             }
           } finally {
@@ -314,16 +338,21 @@ export async function queryVersion(
           }
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
-          platform.warning(`Could not read VSIX version: ${message}. Skipping vsix source.`);
+          platform.warningExternalOutput(
+            `Could not read VSIX version: ${message}. Skipping vsix source.`,
+            { source: 'repository' }
+          );
         }
       }
     } else if (parseSemver(entry)) {
       // Valid semver literal
-      platform.info(`Literal version     : ${entry}`);
+      platform.writeExternalOutput(`Literal version     : ${entry}`, { source: 'remote' });
       candidates.push({ version: entry, source: 'literal' });
     } else {
       // Not a recognized keyword and not valid semver — skip silently (debug only)
-      platform.debug(`Skipping unrecognized version source: '${entry}'`);
+      platform.debugExternalOutput(`Skipping unrecognized version source: '${entry}'`, {
+        source: 'remote',
+      });
     }
   }
 
@@ -342,7 +371,9 @@ export async function queryVersion(
     }
   }
 
-  platform.info(`Resolved version    : ${winner.version} (from ${winner.source})`);
+  platform.writeExternalOutput(`Resolved version    : ${winner.version} (from ${winner.source})`, {
+    source: winner.source === 'manifest' || winner.source === 'vsix' ? 'repository' : 'remote',
+  });
 
   // Set outputs
   const currentVersion = marketplaceVersion ?? winner.version;

@@ -60,20 +60,27 @@ async function resolveExpectedTasks(
 ): Promise<ExpectedTask[]> {
   // If expectedTasks is provided directly, use it
   if (options.expectedTasks && options.expectedTasks.length > 0) {
-    platform.debug(`Using ${options.expectedTasks.length} expected tasks from options`);
+    platform.debugExternalOutput(
+      `Using ${options.expectedTasks.length} expected tasks from options`,
+      { source: 'remote' }
+    );
     return options.expectedTasks;
   }
 
   // If manifestFiles are provided, read task versions from all manifests
   if (options.manifestFiles && options.manifestFiles.length > 0) {
-    platform.debug(`Reading task versions from ${options.manifestFiles.length} manifest file(s)`);
+    platform.debugExternalOutput(
+      `Reading task versions from ${options.manifestFiles.length} manifest file(s)`,
+      { source: 'repository' }
+    );
     const rootFolder = options.rootFolder || cwd();
     const manifestFiles = await resolveManifestPaths(rootFolder, options.manifestFiles, platform);
 
     if (manifestFiles.length === 0) {
       const patternsStr = options.manifestFiles.join(', ');
-      platform.warning(
-        `No manifest files found matching patterns [${patternsStr}] in '${rootFolder}'.`
+      platform.warningExternalOutput(
+        `No manifest files found matching patterns [${patternsStr}] in '${rootFolder}'.`,
+        { source: 'repository' }
       );
       if (!options.vsixFile) {
         throw new Error(
@@ -104,16 +111,24 @@ async function resolveExpectedTasks(
                     existing.id = taskManifest.id as string;
                   }
                   expectedByTask.set(taskManifest.name as string, existing);
-                  platform.debug(`Found task ${taskManifest.name} v${version}`);
+                  platform.debugExternalOutput(`Found task ${taskManifest.name} v${version}`, {
+                    source: 'repository',
+                  });
                 }
               } catch (error: unknown) {
                 const errorMessage = error instanceof Error ? error.message : String(error);
-                platform.warning(`Failed to read task manifest ${taskPath}: ${errorMessage}`);
+                platform.warningExternalOutput(
+                  `Failed to read task manifest ${taskPath}: ${errorMessage}`,
+                  { source: 'repository' }
+                );
               }
             }
           } catch (error: unknown) {
             const errorMessage = error instanceof Error ? error.message : String(error);
-            platform.warning(`Failed to read manifest ${manifestFile}: ${errorMessage}`);
+            platform.warningExternalOutput(
+              `Failed to read manifest ${manifestFile}: ${errorMessage}`,
+              { source: 'repository' }
+            );
           }
         }
 
@@ -126,12 +141,17 @@ async function resolveExpectedTasks(
         );
 
         if (tasks.length > 0) {
-          platform.debug(`Resolved ${tasks.length} task(s) from manifest file(s)`);
+          platform.debugExternalOutput(`Resolved ${tasks.length} task(s) from manifest file(s)`, {
+            source: 'repository',
+          });
           return tasks;
         }
       } catch (error: unknown) {
         const errorMessage = error instanceof Error ? error.message : String(error);
-        platform.warning(`Failed to resolve tasks from manifest files: ${errorMessage}`);
+        platform.warningExternalOutput(
+          `Failed to resolve tasks from manifest files: ${errorMessage}`,
+          { source: 'repository' }
+        );
       }
     }
   }
@@ -139,7 +159,9 @@ async function resolveExpectedTasks(
   // If vsixFile is provided, read task versions from VSIX
   if (options.vsixFile) {
     try {
-      platform.debug(`Reading task versions from VSIX: ${options.vsixFile}`);
+      platform.debugExternalOutput(`Reading task versions from VSIX: ${options.vsixFile}`, {
+        source: 'repository',
+      });
       const reader = await VsixReader.open(options.vsixFile);
 
       try {
@@ -150,14 +172,18 @@ async function resolveExpectedTasks(
           versions: [task.version],
         }));
 
-        platform.debug(`Resolved ${tasks.length} tasks from VSIX`);
+        platform.debugExternalOutput(`Resolved ${tasks.length} tasks from VSIX`, {
+          source: 'repository',
+        });
         return tasks;
       } finally {
         await reader.close();
       }
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : String(error);
-      platform.warning(`Failed to read VSIX ${options.vsixFile}: ${errorMessage}`);
+      platform.warningExternalOutput(`Failed to read VSIX ${options.vsixFile}: ${errorMessage}`, {
+        source: 'repository',
+      });
     }
   }
 
@@ -184,8 +210,9 @@ export async function waitForInstallation(
   const timeoutMs = (options.timeoutMinutes ?? 10) * 60_000;
   const pollingIntervalMs = (options.pollingIntervalSeconds ?? 30) * 1000;
 
-  platform.debug(
-    `Verifying installation of ${identity.publisherId}.${identity.extensionId} in ${accountUrls.length} account(s)`
+  platform.debugExternalOutput(
+    `Verifying installation of ${identity.publisherId}.${identity.extensionId} in ${accountUrls.length} account(s)`,
+    { source: options.publisherId && options.extensionId ? 'remote' : 'repository' }
   );
 
   // Resolve expected tasks with versions
@@ -194,9 +221,10 @@ export async function waitForInstallation(
   const accountResults: WaitForInstallationResult['accountResults'] = [];
 
   for (const accountUrl of accountUrls) {
-    platform.debug(`Checking account: ${accountUrl}`);
-    platform.info(
-      `Polling for task availability (timeout: ${options.timeoutMinutes ?? 10} minutes, interval: ${options.pollingIntervalSeconds ?? 30} seconds)`
+    platform.debugExternalOutput(`Checking account: ${accountUrl}`, { source: 'remote' });
+    platform.writeExternalOutput(
+      `Polling for task availability (timeout: ${options.timeoutMinutes ?? 10} minutes, interval: ${options.pollingIntervalSeconds ?? 30} seconds)`,
+      { source: 'remote' }
     );
 
     try {
@@ -249,7 +277,10 @@ export async function waitForInstallation(
         const remainingMs = deadline - Date.now();
         const remainingMinutes = Math.ceil(remainingMs / 60_000);
 
-        platform.info(`Poll attempt ${pollCount} (${remainingMinutes} minute(s) remaining)`);
+        platform.writeExternalOutput(
+          `Poll attempt ${pollCount} (${remainingMinutes} minute(s) remaining)`,
+          { source: 'remote' }
+        );
 
         try {
           const installedTasks: InstalledTask[] = [];
@@ -264,8 +295,9 @@ export async function waitForInstallation(
             // only when at least one task UUID is still unknown
             let allTasksPayload: TaskDefinition[] | undefined;
             if (tasksNeedingDiscovery.length > 0) {
-              platform.debug(
-                `Querying all task definitions to discover UUIDs for: ${tasksNeedingDiscovery.map((t) => t.name).join(', ')}`
+              platform.debugExternalOutput(
+                `Querying all task definitions to discover UUIDs for: ${tasksNeedingDiscovery.map((t) => t.name).join(', ')}`,
+                { source: options.expectedTasks?.length ? 'remote' : 'repository' }
               );
               allTasksPayload = (await taskAgentApi.getTaskDefinitions()) ?? [];
             }
@@ -285,7 +317,10 @@ export async function waitForInstallation(
                 if (found?.id) {
                   uuid = found.id;
                   discoveredUuids.set(expectedTask, uuid);
-                  platform.debug(`Discovered UUID ${uuid} for task ${expectedTask.name}`);
+                  platform.debugExternalOutput(
+                    `Discovered UUID ${uuid} for task ${expectedTask.name}`,
+                    { source: 'remote' }
+                  );
                 }
               }
 
@@ -299,7 +334,10 @@ export async function waitForInstallation(
               }
 
               // Query all versions for this specific task via UUID
-              platform.debug(`Querying all versions for task ${expectedTask.name} (UUID: ${uuid})`);
+              platform.debugExternalOutput(
+                `Querying all versions for task ${expectedTask.name} (UUID: ${uuid})`,
+                { source: 'remote' }
+              );
               // The concrete TaskAgentApi class drops the allVersions param when forwarding to super,
               // so we call the base class prototype directly to pass allVersions=true.
               const taskVersionsRaw: TaskDefinition[] | null =
@@ -336,18 +374,22 @@ export async function waitForInstallation(
                       .toLowerCase()
                       .startsWith(expectedContribPrefix.toLowerCase())
                   ) {
-                    platform.error(
+                    platform.errorExternalOutput(
                       `Task ${expectedTask.name}@${expectedVer} version was found but its ` +
                         `contributionIdentifier '${exactMatchTask.contributionIdentifier}' does not match ` +
                         `expected extension '${expectedContribPrefix}*'. ` +
-                        `This task belongs to a different extension.`
+                        `This task belongs to a different extension.`,
+                      { source: 'remote' }
                     );
                     missingVersions.push(`${expectedTask.name}@${expectedVer}`);
                     continue;
                   }
 
                   pendingVersions.delete(expectedVer);
-                  platform.info(`✅ ${expectedTask.name}@${expectedVer} is now available`);
+                  platform.writeExternalOutput(
+                    `✅ ${expectedTask.name}@${expectedVer} is now available`,
+                    { source: 'remote' }
+                  );
                   continue;
                 }
 
@@ -382,8 +424,9 @@ export async function waitForInstallation(
 
                 // Version not yet present — keep polling
                 missingVersions.push(`${expectedTask.name}@${expectedVer}`);
-                platform.debug(
-                  `Version ${expectedVer} not yet available for task ${expectedTask.name}`
+                platform.debugExternalOutput(
+                  `Version ${expectedVer} not yet available for task ${expectedTask.name}`,
+                  { source: options.expectedTasks?.length ? 'remote' : 'repository' }
                 );
               }
 
@@ -412,14 +455,19 @@ export async function waitForInstallation(
                 (sum, t) => sum + t.versions.length,
                 0
               );
-              platform.info(
-                `✓ All ${uniqueTasks.size} expected task(s) with ${totalExpectedVersions} version(s) found in ${accountUrl}`
+              platform.writeExternalOutput(
+                `✓ All ${uniqueTasks.size} expected task(s) with ${totalExpectedVersions} version(s) found in ${accountUrl}`,
+                { source: 'remote' }
               );
             } else if (missingTasks.length > 0) {
-              platform.info(`Missing ${missingTasks.length} task(s): ${missingTasks.join(', ')}`);
+              platform.writeExternalOutput(
+                `Missing ${missingTasks.length} task(s): ${missingTasks.join(', ')}`,
+                { source: options.expectedTasks?.length ? 'remote' : 'repository' }
+              );
             } else if (missingVersions.length > 0) {
-              platform.info(
-                `Missing ${missingVersions.length} version(s): ${missingVersions.join(', ')}`
+              platform.writeExternalOutput(
+                `Missing ${missingVersions.length} version(s): ${missingVersions.join(', ')}`,
+                { source: options.expectedTasks?.length ? 'remote' : 'repository' }
               );
             }
           } else {
@@ -442,15 +490,19 @@ export async function waitForInstallation(
               finalInstalledTasks = installedTasks;
               finalMissingTasks = missingTasks;
               finalMissingVersions = missingVersions;
-              platform.info(
-                `✓ Found ${installedTasks.length} task(s) from extension in ${accountUrl}`
+              platform.writeExternalOutput(
+                `✓ Found ${installedTasks.length} task(s) from extension in ${accountUrl}`,
+                { source: 'remote' }
               );
             }
           }
 
           if (!found && Date.now() < deadline) {
             // Wait before next poll
-            platform.info(`Waiting ${pollingIntervalMs / 1000}s before next poll...`);
+            platform.writeExternalOutput(
+              `Waiting ${pollingIntervalMs / 1000}s before next poll...`,
+              { source: 'remote' }
+            );
             await new Promise((resolve) => setTimeout(resolve, pollingIntervalMs));
           }
         } catch (error: unknown) {
@@ -460,7 +512,10 @@ export async function waitForInstallation(
             throw fatalError;
           }
 
-          platform.debug(`Error polling for tasks: ${lastError.message}. Retrying...`);
+          platform.debugExternalOutput(
+            `Error polling for tasks: ${lastError.message}. Retrying...`,
+            { source: 'remote' }
+          );
 
           if (Date.now() < deadline) {
             await new Promise((resolve) => setTimeout(resolve, pollingIntervalMs));
@@ -470,7 +525,7 @@ export async function waitForInstallation(
 
       // Emit any higher-version warnings now that polling has finished
       for (const msg of higherVersionWarnings.values()) {
-        platform.warning(msg);
+        platform.warningExternalOutput(msg, { source: 'remote' });
       }
 
       if (found) {
@@ -486,7 +541,7 @@ export async function waitForInstallation(
           ? `Timeout waiting for tasks. Last error: ${lastError.message}`
           : `Timeout waiting for tasks after ${options.timeoutMinutes ?? 10} minutes`;
 
-        platform.warning(errorMsg);
+        platform.warningExternalOutput(errorMsg, { source: 'remote' });
 
         // Report only the versions that were never confirmed
         const allMissingVersions: string[] = [];
@@ -513,7 +568,9 @@ export async function waitForInstallation(
       }
     } catch (error: unknown) {
       const errorMsg = error instanceof Error ? error.message : String(error);
-      platform.error(`Failed to verify installation in ${accountUrl}: ${errorMsg}`);
+      platform.errorExternalOutput(`Failed to verify installation in ${accountUrl}: ${errorMsg}`, {
+        source: 'remote',
+      });
 
       // Calculate all missing versions for expected tasks
       const allMissingVersions: string[] = [];
@@ -540,8 +597,9 @@ export async function waitForInstallation(
 
   // Log summary
   if (allTasksAvailable) {
-    platform.info(
-      `✅ All tasks verified successfully across ${options.accounts.length} account(s)`
+    platform.writeExternalOutput(
+      `✅ All tasks verified successfully across ${options.accounts.length} account(s)`,
+      { source: 'remote' }
     );
   } else {
     const failedAccounts = accountResults.filter((r) => !r.available);
@@ -550,10 +608,16 @@ export async function waitForInstallation(
     );
 
     if (failedAccounts.length > 0) {
-      platform.warning(`❌ Failed to verify tasks in ${failedAccounts.length} account(s)`);
+      platform.warningExternalOutput(
+        `❌ Failed to verify tasks in ${failedAccounts.length} account(s)`,
+        { source: 'remote' }
+      );
     }
     if (missingVersionAccounts.length > 0) {
-      platform.warning(`⚠️ Missing versions found in ${missingVersionAccounts.length} account(s)`);
+      platform.warningExternalOutput(
+        `⚠️ Missing versions found in ${missingVersionAccounts.length} account(s)`,
+        { source: 'remote' }
+      );
     }
   }
 

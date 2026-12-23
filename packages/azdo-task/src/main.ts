@@ -93,7 +93,7 @@ async function run(): Promise<void> {
 
     initializeDeclaredOutputs(platform);
 
-    platform.debug(`Starting operation: ${operation}`);
+    platform.debugExternalOutput(`Starting operation: ${operation}`, { source: 'remote' });
 
     // Validate common inputs early to fail fast
     const publisherId = platform.getInput('publisherId');
@@ -246,8 +246,8 @@ async function run(): Promise<void> {
     platform.setResult(TaskResult.Succeeded, `${operation} completed successfully`);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    tl.error(message);
-    tl.setResult(tl.TaskResult.Failed, message);
+    tl.errorExternalOutput(message, { source: 'remote' });
+    tl.setResult(tl.TaskResult.Failed, 'Operation failed. See the error output for details.');
   }
 }
 
@@ -394,7 +394,7 @@ async function runPublish(
     platform.setOutput('vsixFileName', basename(result.vsixFile));
   }
 
-  platform.debug(`Published: ${JSON.stringify(result)}`);
+  platform.debugExternalOutput(`Published: ${JSON.stringify(result)}`, { source: 'remote' });
 }
 
 async function runUnpublish(

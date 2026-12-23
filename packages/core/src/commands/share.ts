@@ -63,8 +63,9 @@ export async function shareExtension(
 
   const identity = await resolveExtensionIdentity(options, platform, 'share');
 
-  platform.info(
-    `Sharing extension ${identity.publisherId}.${identity.extensionId} with ${options.shareWith.length} organization(s)...`
+  platform.writeExternalOutput(
+    `Sharing extension ${identity.publisherId}.${identity.extensionId} with ${options.shareWith.length} organization(s)...`,
+    { source: options.publisherId && options.extensionId ? 'remote' : 'repository' }
   );
 
   const extensionId = identity.extensionId;
@@ -100,11 +101,16 @@ export async function shareExtension(
   const result = await tfx.execute(args.build(), { captureJson: true });
 
   if (result.exitCode !== 0) {
-    platform.error(`tfx exited with code ${result.exitCode}`);
+    platform.errorExternalOutput(`tfx exited with code ${result.exitCode}`, {
+      source: 'childProcess',
+    });
     throw new Error(`tfx extension share failed with exit code ${result.exitCode}`);
   }
 
-  platform.info(`Successfully shared extension with: ${normalizedOrganizations.join(', ')}`);
+  platform.writeExternalOutput(
+    `Successfully shared extension with: ${normalizedOrganizations.join(', ')}`,
+    { source: 'remote' }
+  );
 
   return {
     success: true,

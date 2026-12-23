@@ -1,5 +1,6 @@
 import {
   ExecOptions,
+  ExternalOutputOptions,
   IPlatformAdapter,
   normalizeInput,
   TaskResult,
@@ -33,7 +34,7 @@ export class AzdoAdapter implements IPlatformAdapter {
 
       if ((stats.mode & 0o111) === 0) {
         await fs.chmod(tool, 0o755);
-        this.debug(`Set executable bit on tool: ${tool}`);
+        this.debugExternalOutput(`Set executable bit on tool: ${tool}`, { source: 'repository' });
       }
     } catch {
       // Best-effort only: some paths are command names, symlinks, or immutable files.
@@ -110,6 +111,22 @@ export class AzdoAdapter implements IPlatformAdapter {
 
   error(message: string): void {
     tl.error(message);
+  }
+
+  writeExternalOutput(message: string, options: ExternalOutputOptions): void {
+    tl.writeExternalOutput(`${message}\n`, options);
+  }
+
+  debugExternalOutput(message: string, options: ExternalOutputOptions): void {
+    tl.debugExternalOutput(message, options);
+  }
+
+  warningExternalOutput(message: string, options: ExternalOutputOptions): void {
+    tl.warningExternalOutput(message, options);
+  }
+
+  errorExternalOutput(message: string, options: ExternalOutputOptions): void {
+    tl.errorExternalOutput(message, options);
   }
 
   isDebugEnabled(): boolean {

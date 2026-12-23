@@ -90,8 +90,9 @@ export async function installExtension(
 
   const accountUrls = normalizeAccountsToServiceUrls(options.accounts);
 
-  platform.info(
-    `Installing extension ${identity.publisherId}.${identity.extensionId} to ${accountUrls.length} organization(s)...`
+  platform.writeExternalOutput(
+    `Installing extension ${identity.publisherId}.${identity.extensionId} to ${accountUrls.length} organization(s)...`,
+    { source: options.publisherId && options.extensionId ? 'remote' : 'repository' }
   );
 
   const extensionId = identity.extensionId;
@@ -101,7 +102,7 @@ export async function installExtension(
 
   // Install to each account
   for (const account of accountUrls) {
-    platform.info(`Installing to ${account}...`);
+    platform.writeExternalOutput(`Installing to ${account}...`, { source: 'remote' });
 
     // Build tfx arguments for this account
     const args = new ArgBuilder()
@@ -134,7 +135,9 @@ export async function installExtension(
           success: true,
           alreadyInstalled: false,
         });
-        platform.info(`✓ Successfully installed to ${account}`);
+        platform.writeExternalOutput(`✓ Successfully installed to ${account}`, {
+          source: 'remote',
+        });
       } else if (result.exitCode === 0 && result.json === undefined) {
         const message =
           'tfx returned exit code 0 but no JSON output for install; command likely showed help or invalid arguments';
@@ -145,7 +148,9 @@ export async function installExtension(
           alreadyInstalled: false,
           error: message,
         });
-        platform.error(`✗ Failed to install to ${account}: ${message}`);
+        platform.errorExternalOutput(`✗ Failed to install to ${account}: ${message}`, {
+          source: 'childProcess',
+        });
         overallExitCode = 1;
       } else {
         // Check if error is "already installed" (TF1590010)
@@ -158,7 +163,9 @@ export async function installExtension(
             success: true,
             alreadyInstalled: true,
           });
-          platform.warning(`Extension already installed in ${account} - continuing`);
+          platform.warningExternalOutput(`Extension already installed in ${account} - continuing`, {
+            source: 'childProcess',
+          });
         } else {
           accountResults.push({
             account,
@@ -166,7 +173,10 @@ export async function installExtension(
             alreadyInstalled: false,
             error: `Exit code ${result.exitCode}`,
           });
-          platform.error(`✗ Failed to install to ${account}: exit code ${result.exitCode}`);
+          platform.errorExternalOutput(
+            `✗ Failed to install to ${account}: exit code ${result.exitCode}`,
+            { source: 'childProcess' }
+          );
           overallExitCode = result.exitCode;
         }
       }
@@ -178,7 +188,9 @@ export async function installExtension(
         alreadyInstalled: false,
         error: errorMessage,
       });
-      platform.error(`✗ Failed to install to ${account}: ${errorMessage}`);
+      platform.errorExternalOutput(`✗ Failed to install to ${account}: ${errorMessage}`, {
+        source: 'childProcess',
+      });
       overallExitCode = 1;
     }
   }
@@ -186,7 +198,10 @@ export async function installExtension(
   const allSuccess = accountResults.every((r) => r.success);
   const successCount = accountResults.filter((r) => r.success).length;
 
-  platform.info(`Installation complete: ${successCount}/${accountUrls.length} succeeded`);
+  platform.writeExternalOutput(
+    `Installation complete: ${successCount}/${accountUrls.length} succeeded`,
+    { source: 'remote' }
+  );
 
   return {
     extensionId,

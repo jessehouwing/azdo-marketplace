@@ -76,8 +76,9 @@ export class FilesystemManifestReader extends ManifestReader {
     }
 
     if (matches.length > 1) {
-      this.platform.debug(
-        `Multiple manifest files found: ${matches.join(', ')}. They will be merged into a single manifest.`
+      this.platform.debugExternalOutput(
+        `Multiple manifest files found: ${matches.join(', ')}. They will be merged into a single manifest.`,
+        { source: 'repository' }
       );
     }
 
@@ -218,8 +219,9 @@ export class FilesystemManifestReader extends ManifestReader {
         // If packagePath is specified, map it to the source path
         if (file.packagePath) {
           this.packagePathMap.set(file.packagePath, file.path);
-          this.platform.debug(
-            `Mapped packagePath '${file.packagePath}' to source path '${file.path}'`
+          this.platform.debugExternalOutput(
+            `Mapped packagePath '${file.packagePath}' to source path '${file.path}'`,
+            { source: 'repository' }
           );
         }
       }
@@ -275,9 +277,10 @@ export class FilesystemManifestReader extends ManifestReader {
                 if (prefixMatches.length > 0) {
                   taskPaths.push(...prefixMatches);
                 } else {
-                  this.platform.warning(
+                  this.platform.warningExternalOutput(
                     `No task.json found for contribution '${name}'. ` +
-                      `Searched '${actualPath}' and its immediate subdirectories.`
+                      `Searched '${actualPath}' and its immediate subdirectories.`,
+                    { source: 'repository' }
                   );
                 }
               }
@@ -329,8 +332,9 @@ export class FilesystemManifestReader extends ManifestReader {
     }
 
     if (taskPaths.length > 0) {
-      this.platform.debug(
-        `Found multi-version task '${contributionName}' with ${taskPaths.length} version(s): ${taskPaths.join(', ')}`
+      this.platform.debugExternalOutput(
+        `Found multi-version task '${contributionName}' with ${taskPaths.length} version(s): ${taskPaths.join(', ')}`,
+        { source: 'repository' }
       );
     }
 
@@ -366,8 +370,9 @@ export class FilesystemManifestReader extends ManifestReader {
     }
 
     if (matches.length > 0) {
-      this.platform.debug(
-        `Found multi-version task '${contributionName}' via packagePath mappings: ${matches.join(', ')}`
+      this.platform.debugExternalOutput(
+        `Found multi-version task '${contributionName}' via packagePath mappings: ${matches.join(', ')}`,
+        { source: 'repository' }
       );
     }
 
@@ -406,8 +411,9 @@ export class FilesystemManifestReader extends ManifestReader {
       }
     }
 
-    this.platform.debug(
-      `Reading task manifest: taskPath='${taskPath}', actualPath='${actualPath}'`
+    this.platform.debugExternalOutput(
+      `Reading task manifest: taskPath='${taskPath}', actualPath='${actualPath}'`,
+      { source: 'repository' }
     );
 
     // Resolve relative path from rootFolder

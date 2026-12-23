@@ -53,7 +53,7 @@ export async function patchExtension(
       await writer.close();
       await rm(staging, { recursive: true, force: true });
     }
-    platform.info(`Patched VSIX: ${vsixFile}`);
+    platform.writeExternalOutput(`Patched VSIX: ${vsixFile}`, { source: 'repository' });
     return { vsixFile };
   } finally {
     await reader.close();

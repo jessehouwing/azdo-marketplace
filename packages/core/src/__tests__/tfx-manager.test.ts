@@ -416,6 +416,7 @@ describe('TfxManager', () => {
 
     it('should replay captured stdout/stderr to debug logs before returning in debug mode', async () => {
       platform.debugEnabled = true;
+      const debugLog = jest.spyOn(platform, 'debugExternalOutput');
       jest.spyOn(platform, 'exec').mockImplementation(async (_tool, _args, options) => {
         options?.outStream?.write('unique-stdout-line\n');
         options?.errStream?.write('unique-stderr-line\n');
@@ -435,6 +436,12 @@ describe('TfxManager', () => {
       expect(
         platform.debugMessages.some((m) => m.includes('[tfx stderr] unique-stderr-line'))
       ).toBe(true);
+      expect(debugLog).toHaveBeenCalledWith('[tfx stdout] unique-stdout-line', {
+        source: 'childProcess',
+      });
+      expect(debugLog).toHaveBeenCalledWith('[tfx stderr] unique-stderr-line', {
+        source: 'childProcess',
+      });
     });
 
     it('should return non-json stdout content when captureJson is enabled', async () => {
@@ -469,6 +476,7 @@ describe('TfxManager', () => {
     });
 
     it('should emit platform errors for error-prefixed output lines on failure', async () => {
+      const errorLog = jest.spyOn(platform, 'errorExternalOutput');
       jest.spyOn(platform, 'exec').mockImplementation(async (_tool, _args, options) => {
         options?.outStream?.write(
           'error: Version number must increase each time an extension is published.\n'
@@ -494,6 +502,9 @@ describe('TfxManager', () => {
           m.startsWith('error: Marketplace rejected the extension payload')
         )
       ).toBe(true);
+      expect(errorLog).toHaveBeenCalledWith('error: Marketplace rejected the extension payload', {
+        source: 'childProcess',
+      });
     });
   });
 

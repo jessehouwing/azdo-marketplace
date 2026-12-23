@@ -63,8 +63,9 @@ export async function unshareExtension(
 
   const identity = await resolveExtensionIdentity(options, platform, 'unshare');
 
-  platform.info(
-    `Unsharing extension ${identity.publisherId}.${identity.extensionId} from ${options.unshareWith.length} organization(s)...`
+  platform.writeExternalOutput(
+    `Unsharing extension ${identity.publisherId}.${identity.extensionId} from ${options.unshareWith.length} organization(s)...`,
+    { source: options.publisherId && options.extensionId ? 'remote' : 'repository' }
   );
 
   const extensionId = identity.extensionId;
@@ -100,11 +101,16 @@ export async function unshareExtension(
   const result = await tfx.execute(args.build(), { captureJson: true });
 
   if (result.exitCode !== 0) {
-    platform.error(`tfx exited with code ${result.exitCode}`);
+    platform.errorExternalOutput(`tfx exited with code ${result.exitCode}`, {
+      source: 'childProcess',
+    });
     throw new Error(`tfx extension unshare failed with exit code ${result.exitCode}`);
   }
 
-  platform.info(`Successfully unshared extension from: ${normalizedOrganizations.join(', ')}`);
+  platform.writeExternalOutput(
+    `Successfully unshared extension from: ${normalizedOrganizations.join(', ')}`,
+    { source: 'remote' }
+  );
 
   return {
     success: true,

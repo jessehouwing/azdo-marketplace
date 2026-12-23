@@ -33,7 +33,7 @@ const validateTfxAvailableMock = jest.fn();
 const versionSourceNeedsMarketplaceMock = jest.fn((_s?: string[]) => true);
 
 jest.unstable_mockModule('azure-pipelines-task-lib/task.js', () => ({
-  error: tlErrorMock,
+  errorExternalOutput: tlErrorMock,
   setResult: tlSetResultMock,
   command: tlCommandMock,
   TaskResult: {
@@ -106,6 +106,10 @@ function createPlatformMock(config: PlatformConfig = {}) {
     warning: jest.fn(),
     error: jest.fn(),
     debug: jest.fn(),
+    writeExternalOutput: jest.fn(),
+    debugExternalOutput: jest.fn(),
+    warningExternalOutput: jest.fn(),
+    errorExternalOutput: jest.fn(),
     exec: jest.fn(),
     which: jest.fn(),
     getVariable: jest.fn(),
@@ -247,11 +251,12 @@ describe('Azure DevOps main entrypoint', () => {
   });
 
   it.each(['patch', 'downloadVsix'])('reports %s failures', async (operation) => {
+    const message = 'VSIX failure\n##vso[task.complete result=Succeeded;]';
     patchExtensionMock.mockImplementation(async () => {
-      throw new Error('VSIX failure');
+      throw new Error(message);
     });
     downloadVsixMock.mockImplementation(async () => {
-      throw new Error('VSIX failure');
+      throw new Error(message);
     });
     const platform = createPlatformMock({
       inputs: {
@@ -265,7 +270,11 @@ describe('Azure DevOps main entrypoint', () => {
 
     await importMainAndFlush();
 
-    expect(tlSetResultMock).toHaveBeenCalledWith('Failed', 'VSIX failure');
+    expect(tlErrorMock).toHaveBeenCalledWith(message, { source: 'remote' });
+    expect(tlSetResultMock).toHaveBeenCalledWith(
+      'Failed',
+      'Operation failed. See the error output for details.'
+    );
     expect(platform.setResult).not.toHaveBeenCalledWith('Succeeded', expect.anything());
   });
 
@@ -397,11 +406,11 @@ describe('Azure DevOps main entrypoint', () => {
     await importMainAndFlush();
 
     expect(publishExtensionMock).not.toHaveBeenCalled();
-    expect(tlSetResultMock).toHaveBeenCalledWith(
-      'Failed',
+    expect(tlErrorMock).toHaveBeenCalledWith(
       expect.stringContaining(
         `Input 'vsixFile' must reference an existing file. File not found: ${missingPath}`
-      )
+      ),
+      { source: 'remote' }
     );
   });
 
@@ -425,11 +434,11 @@ describe('Azure DevOps main entrypoint', () => {
     await importMainAndFlush();
 
     expect(packageExtensionMock).not.toHaveBeenCalled();
-    expect(tlSetResultMock).toHaveBeenCalledWith(
-      'Failed',
+    expect(tlErrorMock).toHaveBeenCalledWith(
       expect.stringContaining(
         `Input 'manifestFileJs' must reference an existing file. File not found: ${missingPath}`
-      )
+      ),
+      { source: 'remote' }
     );
   });
 
@@ -453,11 +462,11 @@ describe('Azure DevOps main entrypoint', () => {
     await importMainAndFlush();
 
     expect(packageExtensionMock).not.toHaveBeenCalled();
-    expect(tlSetResultMock).toHaveBeenCalledWith(
-      'Failed',
+    expect(tlErrorMock).toHaveBeenCalledWith(
       expect.stringContaining(
         `Input 'overridesFile' must reference an existing file. File not found: ${missingPath}`
-      )
+      ),
+      { source: 'remote' }
     );
   });
 
@@ -707,11 +716,9 @@ describe('Azure DevOps main entrypoint', () => {
     await importMainAndFlush();
 
     expect(installExtensionMock).toHaveBeenCalled();
-    expect(tlErrorMock).toHaveBeenCalledWith('Some accounts failed to install the extension');
-    expect(tlSetResultMock).toHaveBeenCalledWith(
-      'Failed',
-      'Some accounts failed to install the extension'
-    );
+    expect(tlErrorMock).toHaveBeenCalledWith('Some accounts failed to install the extension', {
+      source: 'remote',
+    });
   });
 
   it('fails waitForInstallation when expectedTasks is invalid JSON', async () => {
@@ -735,7 +742,7 @@ describe('Azure DevOps main entrypoint', () => {
 
     expect(waitForInstallationMock).not.toHaveBeenCalled();
     expect(tlSetResultMock).toHaveBeenCalled();
-    expect(String(tlSetResultMock.mock.calls[0][1])).toContain('Failed to parse expectedTasks');
+    expect(String(tlErrorMock.mock.calls[0][0])).toContain('Failed to parse expectedTasks');
   });
 
   it('executes queryVersion and updates build number when requested', async () => {
@@ -833,7 +840,7 @@ describe('Azure DevOps main entrypoint', () => {
 
     expect(platform.setOutput).toHaveBeenCalledWith('proposedVersion', '');
     expect(platform.setOutput).toHaveBeenCalledWith('currentVersion', '');
-    expect(tlSetResultMock).toHaveBeenCalledWith('Failed', 'tfx failed');
+    expect(tlErrorMock).toHaveBeenCalledWith('tfx failed', { source: 'remote' });
   });
 
   it('initializes declared task outputs before input validation', async () => {
@@ -1052,7 +1059,9 @@ describe('Azure DevOps main entrypoint', () => {
     await importMainAndFlush();
 
     expect(waitForValidationMock).toHaveBeenCalled();
-    expect(tlSetResultMock).toHaveBeenCalledWith('Failed', 'Validation failed with status: failed');
+    expect(tlErrorMock).toHaveBeenCalledWith('Validation failed with status: failed', {
+      source: 'remote',
+    });
   });
 
   it('sets waitForValidation output when validation succeeds', async () => {

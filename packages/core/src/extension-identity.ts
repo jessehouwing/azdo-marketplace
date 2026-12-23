@@ -34,7 +34,9 @@ export async function resolvePublisherId(
   platform: IPlatformAdapter
 ): Promise<string | undefined> {
   if (options.vsixFile) {
-    platform.debug(`Reading publisher from VSIX: ${options.vsixFile}`);
+    platform.debugExternalOutput(`Reading publisher from VSIX: ${options.vsixFile}`, {
+      source: 'repository',
+    });
 
     const reader = await VsixReader.open(options.vsixFile);
     try {
@@ -49,8 +51,9 @@ export async function resolvePublisherId(
 
   if (options.manifestGlobs !== undefined) {
     const rootFolder = options.rootFolder ?? cwd();
-    platform.debug(
-      `Reading publisher from manifest (rootFolder: ${rootFolder}, globs: ${options.manifestGlobs.join(', ') || 'vss-extension.json'}).`
+    platform.debugExternalOutput(
+      `Reading publisher from manifest (rootFolder: ${rootFolder}, globs: ${options.manifestGlobs.join(', ') || 'vss-extension.json'}).`,
+      { source: 'repository' }
     );
 
     const reader = new FilesystemManifestReader({
@@ -88,7 +91,9 @@ export async function resolveExtensionIdentity(
   const identityAlreadyKnown = !!(publisherId && extensionId);
 
   if ((!publisherId || !extensionId || !version) && options.vsixFile) {
-    platform.debug(`Reading extension identity from VSIX: ${options.vsixFile}`);
+    platform.debugExternalOutput(`Reading extension identity from VSIX: ${options.vsixFile}`, {
+      source: 'repository',
+    });
 
     try {
       const reader = await VsixReader.open(options.vsixFile);
@@ -105,7 +110,10 @@ export async function resolveExtensionIdentity(
         throw error;
       }
       const errorMessage = error instanceof Error ? error.message : String(error);
-      platform.debug(`Could not resolve extension version from VSIX: ${errorMessage}`);
+      platform.debugExternalOutput(
+        `Could not resolve extension version from VSIX: ${errorMessage}`,
+        { source: 'repository' }
+      );
     }
   }
 
@@ -115,8 +123,9 @@ export async function resolveExtensionIdentity(
     options.manifestGlobs.length > 0
   ) {
     const rootFolder = options.rootFolder ?? cwd();
-    platform.debug(
-      `Reading extension identity from manifest (rootFolder: ${rootFolder}, globs: ${options.manifestGlobs.join(', ')}).`
+    platform.debugExternalOutput(
+      `Reading extension identity from manifest (rootFolder: ${rootFolder}, globs: ${options.manifestGlobs.join(', ')}).`,
+      { source: 'repository' }
     );
 
     try {
@@ -138,7 +147,10 @@ export async function resolveExtensionIdentity(
         throw error;
       }
       const errorMessage = error instanceof Error ? error.message : String(error);
-      platform.debug(`Could not resolve extension version from manifest: ${errorMessage}`);
+      platform.debugExternalOutput(
+        `Could not resolve extension version from manifest: ${errorMessage}`,
+        { source: 'repository' }
+      );
     }
   }
 

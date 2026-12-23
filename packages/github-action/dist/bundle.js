@@ -30911,18 +30911,20 @@ async function validateBinaryAvailable(binary, platform, logVersion = true) {
     if (!binary || typeof binary !== 'string') {
         throw new Error('Binary name is required and must be a string');
     }
-    platform.debug(`Checking for required binary: ${binary}`);
+    platform.debugExternalOutput(`Checking for required binary: ${binary}`, { source: 'repository' });
     try {
         const binaryPath = await platform.which(binary, true);
-        platform.debug(`Found ${binary} at: ${binaryPath}`);
+        platform.debugExternalOutput(`Found ${binary} at: ${binaryPath}`, { source: 'repository' });
         // Log version in debug mode
         if (logVersion) {
             const version = await getBinaryVersion(binary, platform);
             if (version) {
-                platform.debug(`${binary} version: ${version}`);
+                platform.debugExternalOutput(`${binary} version: ${version}`, { source: 'childProcess' });
             }
             else {
-                platform.debug(`${binary} version: Unable to determine`);
+                platform.debugExternalOutput(`${binary} version: Unable to determine`, {
+                    source: 'repository',
+                });
             }
         }
     }
@@ -30987,7 +30989,7 @@ async function resolveVsixFile(pattern, platform) {
     if (!pattern.includes('*') && !pattern.includes('?')) {
         return pattern;
     }
-    platform.debug(`Pattern found in vsixFile: ${pattern}`);
+    platform.debugExternalOutput(`Pattern found in vsixFile: ${pattern}`, { source: 'repository' });
     const matches = await platform.findMatch(process.cwd(), [pattern]);
     if (matches.length === 0) {
         throw new Error(`No VSIX file found matching pattern: ${pattern}`);
@@ -30995,7 +30997,9 @@ async function resolveVsixFile(pattern, platform) {
     if (matches.length > 1) {
         throw new Error(`Multiple VSIX files found matching pattern: ${pattern}. Expected exactly one match. Found:\n${matches.join('\n')}`);
     }
-    platform.debug(`Resolved vsixFile pattern to: ${matches[0]}`);
+    platform.debugExternalOutput(`Resolved vsixFile pattern to: ${matches[0]}`, {
+        source: 'repository',
+    });
     return matches[0];
 }
 
@@ -31284,7 +31288,7 @@ class FilesystemManifestReader extends ManifestReader {
                 `Tried patterns: ${this.manifestGlobs.join(', ')}`);
         }
         if (matches.length > 1) {
-            this.platform.debug(`Multiple manifest files found: ${matches.join(', ')}. They will be merged into a single manifest.`);
+            this.platform.debugExternalOutput(`Multiple manifest files found: ${matches.join(', ')}. They will be merged into a single manifest.`, { source: 'repository' });
         }
         this.manifestPaths = matches;
         this.manifestPath = matches[0];
@@ -31404,7 +31408,7 @@ class FilesystemManifestReader extends ManifestReader {
                 // If packagePath is specified, map it to the source path
                 if (file.packagePath) {
                     this.packagePathMap.set(file.packagePath, file.path);
-                    this.platform.debug(`Mapped packagePath '${file.packagePath}' to source path '${file.path}'`);
+                    this.platform.debugExternalOutput(`Mapped packagePath '${file.packagePath}' to source path '${file.path}'`, { source: 'repository' });
                 }
             }
         }
@@ -31456,8 +31460,8 @@ class FilesystemManifestReader extends ManifestReader {
                                     taskPaths.push(...prefixMatches);
                                 }
                                 else {
-                                    this.platform.warning(`No task.json found for contribution '${name}'. ` +
-                                        `Searched '${actualPath}' and its immediate subdirectories.`);
+                                    this.platform.warningExternalOutput(`No task.json found for contribution '${name}'. ` +
+                                        `Searched '${actualPath}' and its immediate subdirectories.`, { source: 'repository' });
                                 }
                             }
                         }
@@ -31501,7 +31505,7 @@ class FilesystemManifestReader extends ManifestReader {
             // Directory doesn't exist or can't be read
         }
         if (taskPaths.length > 0) {
-            this.platform.debug(`Found multi-version task '${contributionName}' with ${taskPaths.length} version(s): ${taskPaths.join(', ')}`);
+            this.platform.debugExternalOutput(`Found multi-version task '${contributionName}' with ${taskPaths.length} version(s): ${taskPaths.join(', ')}`, { source: 'repository' });
         }
         return taskPaths;
     }
@@ -31529,7 +31533,7 @@ class FilesystemManifestReader extends ManifestReader {
             }
         }
         if (matches.length > 0) {
-            this.platform.debug(`Found multi-version task '${contributionName}' via packagePath mappings: ${matches.join(', ')}`);
+            this.platform.debugExternalOutput(`Found multi-version task '${contributionName}' via packagePath mappings: ${matches.join(', ')}`, { source: 'repository' });
         }
         return matches;
     }
@@ -31561,7 +31565,7 @@ class FilesystemManifestReader extends ManifestReader {
                 break;
             }
         }
-        this.platform.debug(`Reading task manifest: taskPath='${taskPath}', actualPath='${actualPath}'`);
+        this.platform.debugExternalOutput(`Reading task manifest: taskPath='${taskPath}', actualPath='${actualPath}'`, { source: 'repository' });
         // Resolve relative path from rootFolder
         const absoluteTaskPath = path__default.isAbsolute(actualPath)
             ? actualPath
@@ -33466,7 +33470,9 @@ var vsixReader = /*#__PURE__*/Object.freeze({
  */
 async function resolvePublisherId(options, platform) {
     if (options.vsixFile) {
-        platform.debug(`Reading publisher from VSIX: ${options.vsixFile}`);
+        platform.debugExternalOutput(`Reading publisher from VSIX: ${options.vsixFile}`, {
+            source: 'repository',
+        });
         const reader = await VsixReader.open(options.vsixFile);
         try {
             const { publisher } = await reader.getMetadata();
@@ -33480,7 +33486,7 @@ async function resolvePublisherId(options, platform) {
     }
     if (options.manifestGlobs !== undefined) {
         const rootFolder = options.rootFolder ?? cwd();
-        platform.debug(`Reading publisher from manifest (rootFolder: ${rootFolder}, globs: ${options.manifestGlobs.join(', ') || 'vss-extension.json'}).`);
+        platform.debugExternalOutput(`Reading publisher from manifest (rootFolder: ${rootFolder}, globs: ${options.manifestGlobs.join(', ') || 'vss-extension.json'}).`, { source: 'repository' });
         const reader = new FilesystemManifestReader({
             rootFolder,
             manifestGlobs: options.manifestGlobs.length > 0 ? options.manifestGlobs : undefined,
@@ -33509,7 +33515,9 @@ async function resolveExtensionIdentity(options, platform, operationName) {
     // fallback couldn't be resolved, and should not fail the whole operation.
     const identityAlreadyKnown = !!(publisherId && extensionId);
     if ((!publisherId || !extensionId || !version) && options.vsixFile) {
-        platform.debug(`Reading extension identity from VSIX: ${options.vsixFile}`);
+        platform.debugExternalOutput(`Reading extension identity from VSIX: ${options.vsixFile}`, {
+            source: 'repository',
+        });
         try {
             const reader = await VsixReader.open(options.vsixFile);
             try {
@@ -33527,14 +33535,14 @@ async function resolveExtensionIdentity(options, platform, operationName) {
                 throw error;
             }
             const errorMessage = error instanceof Error ? error.message : String(error);
-            platform.debug(`Could not resolve extension version from VSIX: ${errorMessage}`);
+            platform.debugExternalOutput(`Could not resolve extension version from VSIX: ${errorMessage}`, { source: 'repository' });
         }
     }
     if ((!publisherId || !extensionId || !version) &&
         options.manifestGlobs !== undefined &&
         options.manifestGlobs.length > 0) {
         const rootFolder = options.rootFolder ?? cwd();
-        platform.debug(`Reading extension identity from manifest (rootFolder: ${rootFolder}, globs: ${options.manifestGlobs.join(', ')}).`);
+        platform.debugExternalOutput(`Reading extension identity from manifest (rootFolder: ${rootFolder}, globs: ${options.manifestGlobs.join(', ')}).`, { source: 'repository' });
         try {
             const reader = new FilesystemManifestReader({
                 rootFolder,
@@ -33556,7 +33564,7 @@ async function resolveExtensionIdentity(options, platform, operationName) {
                 throw error;
             }
             const errorMessage = error instanceof Error ? error.message : String(error);
-            platform.debug(`Could not resolve extension version from manifest: ${errorMessage}`);
+            platform.debugExternalOutput(`Could not resolve extension version from manifest: ${errorMessage}`, { source: 'repository' });
         }
     }
     if (!publisherId || !extensionId) {
@@ -33976,7 +33984,9 @@ class TfxManager {
     async resolve() {
         // 1. In-memory cache (same process invocation)
         if (this.resolvedPath) {
-            this.platform.debug(`Using cached tfx path: ${this.resolvedPath}`);
+            this.platform.debugExternalOutput(`Using cached tfx path: ${this.resolvedPath}`, {
+                source: 'repository',
+            });
             return this.resolvedPath;
         }
         // 2. Built-in mode - use tfx from core package dependencies
@@ -33991,11 +34001,13 @@ class TfxManager {
         }
         // 4. Version spec - resolve to exact version first
         const exactVersion = await this.resolveVersionSpec(this.tfxVersion);
-        this.platform.info(`Resolved tfx-cli version spec '${this.tfxVersion}' to exact version '${exactVersion}'`);
+        this.platform.writeExternalOutput(`Resolved tfx-cli version spec '${this.tfxVersion}' to exact version '${exactVersion}'`, { source: 'childProcess' });
         // 5. Check platform tool cache (cross-step reuse)
         const cachedPath = this.platform.findCachedTool('tfx-cli', exactVersion);
         if (cachedPath) {
-            this.platform.info(`Found cached tfx-cli@${exactVersion} at ${cachedPath}`);
+            this.platform.writeExternalOutput(`Found cached tfx-cli@${exactVersion} at ${cachedPath}`, {
+                source: 'repository',
+            });
             this.resolvedPath = this.getTfxExecutable(cachedPath);
             return this.resolvedPath;
         }
@@ -34025,7 +34037,7 @@ class TfxManager {
         for (const candidateDir of candidateDirs) {
             const jsEntrypoint = path__default.join(candidateDir, 'node_modules', 'tfx-cli', '_build', 'tfx-cli.js');
             if (await this.pathExists(jsEntrypoint)) {
-                this.platform.debug(`Resolved built-in tfx-cli JS entrypoint at: ${jsEntrypoint}`);
+                this.platform.debugExternalOutput(`Resolved built-in tfx-cli JS entrypoint at: ${jsEntrypoint}`, { source: 'repository' });
                 return jsEntrypoint;
             }
         }
@@ -34048,7 +34060,9 @@ class TfxManager {
         this.platform.info('Using tfx-cli from system PATH');
         // Find tfx on PATH
         const tfxPath = await this.platform.which('tfx', true);
-        this.platform.debug(`Resolved tfx from PATH at: ${tfxPath}`);
+        this.platform.debugExternalOutput(`Resolved tfx from PATH at: ${tfxPath}`, {
+            source: 'repository',
+        });
         return tfxPath;
     }
     /**
@@ -34058,7 +34072,9 @@ class TfxManager {
      * @returns Exact version string (e.g., "0.17.3")
      */
     async resolveVersionSpec(versionSpec) {
-        this.platform.debug(`Resolving version spec: ${versionSpec}`);
+        this.platform.debugExternalOutput(`Resolving version spec: ${versionSpec}`, {
+            source: 'remote',
+        });
         try {
             // Use npm view to get the exact version
             const npmPath = await this.platform.which('npm', true);
@@ -34089,7 +34105,7 @@ class TfxManager {
                 // Plain version string
                 exactVersion = trimmed;
             }
-            this.platform.debug(`Resolved '${versionSpec}' to exact version '${exactVersion}'`);
+            this.platform.debugExternalOutput(`Resolved '${versionSpec}' to exact version '${exactVersion}'`, { source: 'childProcess' });
             return exactVersion;
         }
         catch (error) {
@@ -34105,7 +34121,9 @@ class TfxManager {
      * @param exactVersion - Exact version to download (e.g., "0.17.3")
      */
     async downloadAndCache(exactVersion) {
-        this.platform.info(`Installing tfx-cli@${exactVersion} from npm...`);
+        this.platform.writeExternalOutput(`Installing tfx-cli@${exactVersion} from npm...`, {
+            source: 'childProcess',
+        });
         const npmPath = await this.platform.which('npm', true);
         const maxAttempts = 2;
         const attemptFailures = [];
@@ -34119,7 +34137,7 @@ class TfxManager {
             const installDir = path__default.join(tempDir, `tfx-install-${Date.now()}-${attempt}`);
             await fs$1.mkdir(installDir, { recursive: true });
             try {
-                this.platform.debug(`Running npm install tfx-cli@${exactVersion} in ${installDir} (attempt ${attempt}/${maxAttempts})`);
+                this.platform.debugExternalOutput(`Running npm install tfx-cli@${exactVersion} in ${installDir} (attempt ${attempt}/${maxAttempts})`, { source: 'childProcess' });
                 const exitCode = await this.platform.exec(npmPath, [
                     'install',
                     `tfx-cli@${exactVersion}`,
@@ -34151,15 +34169,19 @@ class TfxManager {
                         `The install was likely interrupted (e.g. killed after a timeout) rather than a genuine ` +
                         `npm error.`, { cause: verifyError });
                 }
-                this.platform.info(`Successfully installed tfx-cli@${exactVersion} with dependencies`);
+                this.platform.writeExternalOutput(`Successfully installed tfx-cli@${exactVersion} with dependencies`, { source: 'childProcess' });
                 // Step 3: Make tfx executable on Unix systems
                 await this.ensureExecutable(tfxPackageDir);
                 // Step 4: Cache the entire node_modules directory structure
                 // This preserves the full dependency tree for tfx to work correctly
-                this.platform.info(`Caching tfx-cli@${exactVersion}...`);
+                this.platform.writeExternalOutput(`Caching tfx-cli@${exactVersion}...`, {
+                    source: 'childProcess',
+                });
                 const nodeModulesDir = path__default.join(installDir, 'node_modules');
                 const cachedDir = await this.platform.cacheDir(nodeModulesDir, 'tfx-cli', exactVersion);
-                this.platform.info(`Cached tfx-cli@${exactVersion} to ${cachedDir}`);
+                this.platform.writeExternalOutput(`Cached tfx-cli@${exactVersion} to ${cachedDir}`, {
+                    source: 'repository',
+                });
                 // Step 5: Return path to tfx executable
                 // The tfx executable is in tfx-cli/bin/ within the cached node_modules
                 const binDir = path__default.join(cachedDir, 'tfx-cli', 'bin');
@@ -34170,7 +34192,7 @@ class TfxManager {
                 attemptFailures.push(`attempt ${attempt}/${maxAttempts}: ${message}`);
                 if (attempt < maxAttempts) {
                     const delayMs = 2000 * attempt;
-                    this.platform.warning(`Installing tfx-cli@${exactVersion} failed (${message}); retrying in ${delayMs}ms...`);
+                    this.platform.warningExternalOutput(`Installing tfx-cli@${exactVersion} failed (${message}); retrying in ${delayMs}ms...`, { source: 'childProcess' });
                     await new Promise((resolve) => setTimeout(resolve, delayMs));
                 }
             }
@@ -34180,10 +34202,12 @@ class TfxManager {
                 // reused by a later attempt or left behind to confuse future runs.
                 try {
                     await this.platform.rmRF(installDir);
-                    this.platform.debug(`Cleaned up temp directory: ${installDir}`);
+                    this.platform.debugExternalOutput(`Cleaned up temp directory: ${installDir}`, {
+                        source: 'repository',
+                    });
                 }
                 catch (cleanupError) {
-                    this.platform.warning(`Failed to clean up temp directory ${installDir}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`);
+                    this.platform.warningExternalOutput(`Failed to clean up temp directory ${installDir}: ${cleanupError instanceof Error ? cleanupError.message : String(cleanupError)}`, { source: 'repository' });
                 }
             }
         }
@@ -34191,7 +34215,7 @@ class TfxManager {
         // clear, actionable error that points at the real underlying cause(s)
         // rather than a bare "exit code 1".
         const diagnostics = attemptFailures.join(' | ');
-        this.platform.warning(`Failed to install tfx-cli@${exactVersion} after ${maxAttempts} attempt(s): ${diagnostics}`);
+        this.platform.warningExternalOutput(`Failed to install tfx-cli@${exactVersion} after ${maxAttempts} attempt(s): ${diagnostics}`, { source: 'childProcess' });
         this.platform.warning('Falling back to tfx from PATH');
         try {
             const tfxPath = await this.platform.which('tfx', true);
@@ -34217,10 +34241,12 @@ class TfxManager {
         try {
             const tfxBin = path__default.join(tfxPackageDir, 'bin', 'tfx');
             await fs$1.chmod(tfxBin, 0o755);
-            this.platform.debug(`Made tfx executable: ${tfxBin}`);
+            this.platform.debugExternalOutput(`Made tfx executable: ${tfxBin}`, { source: 'repository' });
         }
         catch (error) {
-            this.platform.warning(`Failed to chmod tfx: ${error}`);
+            this.platform.warningExternalOutput(`Failed to chmod tfx: ${error}`, {
+                source: 'repository',
+            });
         }
     }
     /**
@@ -34241,22 +34267,22 @@ class TfxManager {
         return path__default.join(dir, 'tfx');
     }
     logCapturedOutput(streamName, content) {
-        this.platform.debug(`Captured tfx ${streamName}:`);
+        this.platform.debugExternalOutput(`Captured tfx ${streamName}:`, { source: 'childProcess' });
         const normalized = content.replace(/\r\n/g, '\n').trim();
         if (!normalized) {
-            this.platform.debug(`[tfx ${streamName}] <empty>`);
+            this.platform.debugExternalOutput(`[tfx ${streamName}] <empty>`, { source: 'childProcess' });
             return;
         }
         normalized.split('\n').forEach((line) => {
-            this.platform.debug(`[tfx ${streamName}] ${line}`);
+            this.platform.debugExternalOutput(`[tfx ${streamName}] ${line}`, { source: 'childProcess' });
         });
     }
     emitFailureErrorLines(stdout, stderr) {
         const combined = `${stdout}\n${stderr}`;
         if (isTransientServiceUnavailable(combined)) {
             const ref = /Ref A:\s*([0-9A-F]+)/i.exec(combined)?.[1];
-            this.platform.error(`Azure DevOps Marketplace reported the service is unavailable (transient outage)` +
-                `${ref ? ` [Ref A: ${ref}]` : ''}. Re-run the job later.`);
+            this.platform.errorExternalOutput(`Azure DevOps Marketplace reported the service is unavailable (transient outage)` +
+                `${ref ? ` [Ref A: ${ref}]` : ''}. Re-run the job later.`, { source: 'childProcess' });
             return;
         }
         const seen = new Set();
@@ -34273,7 +34299,7 @@ class TfxManager {
                 continue;
             }
             seen.add(trimmed);
-            this.platform.error(trimmed);
+            this.platform.errorExternalOutput(trimmed, { source: 'childProcess' });
         }
     }
     /**
@@ -34294,8 +34320,8 @@ class TfxManager {
                 return result;
             }
             const delayMs = TRANSIENT_BASE_DELAY_MS * 2 ** (attempt - 1);
-            this.platform.warning(`Azure DevOps Marketplace reported the service is temporarily unavailable. ` +
-                `Retrying in ${Math.round(delayMs / 1000)}s (attempt ${attempt + 1}/${maxAttempts})...`);
+            this.platform.warningExternalOutput(`Azure DevOps Marketplace reported the service is temporarily unavailable. ` +
+                `Retrying in ${Math.round(delayMs / 1000)}s (attempt ${attempt + 1}/${maxAttempts})...`, { source: 'childProcess' });
             await new Promise((resolve) => setTimeout(resolve, delayMs));
         }
     }
@@ -34304,8 +34330,8 @@ class TfxManager {
         // Add JSON output flags if requested
         const finalArgs = [...args];
         let jsonStream;
-        const stdoutStream = new TextCaptureStream((msg) => this.platform.debug(msg));
-        const stderrStream = new TextCaptureStream((msg) => this.platform.debug(msg));
+        const stdoutStream = new TextCaptureStream((msg) => this.platform.debugExternalOutput(msg, { source: 'childProcess' }));
+        const stderrStream = new TextCaptureStream((msg) => this.platform.debugExternalOutput(msg, { source: 'childProcess' }));
         if (options?.captureJson) {
             // Add tfx flags for JSON output
             if (!finalArgs.includes('--json')) {
@@ -34315,7 +34341,7 @@ class TfxManager {
                 finalArgs.push('--debug-log-stream', 'stderr');
             }
             // Create JSON output stream
-            jsonStream = new JsonOutputStream((msg) => this.platform.debug(msg));
+            jsonStream = new JsonOutputStream((msg) => this.platform.debugExternalOutput(msg, { source: 'childProcess' }));
         }
         // Build exec options
         const forceNonSilentFromEnv = process.env.AZDO_TASK_FORCE_TFX_VERBOSE === 'true';
@@ -34340,7 +34366,9 @@ class TfxManager {
             executable = nodePath;
             executableArgs = [tfxPath, ...finalArgs];
         }
-        this.platform.debug(`Executing: ${executable} ${executableArgs.join(' ')}`);
+        this.platform.debugExternalOutput(`Executing: ${executable} ${executableArgs.join(' ')}`, {
+            source: 'childProcess',
+        });
         const exitCode = await this.platform.exec(executable, executableArgs, execOptions);
         // Parse JSON if captured
         let parsedJson;
@@ -34453,7 +34481,9 @@ class FilesystemManifestWriter {
         for (const [filePath, mod] of fileMods) {
             if (mod.type === 'modify' && mod.content) {
                 const absolutePath = path__default.isAbsolute(filePath) ? filePath : path__default.join(rootFolder, filePath);
-                this.platform.debug(`Writing file: ${absolutePath}`);
+                this.platform.debugExternalOutput(`Writing file: ${absolutePath}`, {
+                    source: 'repository',
+                });
                 await writeFile$1(absolutePath, new Uint8Array(mod.content));
             }
         }
@@ -34493,13 +34523,15 @@ class FilesystemManifestWriter {
                         break;
                     }
                 }
-                this.platform.debug(`Writing task manifest: taskPath='${taskPath}', actualPath='${actualPath}'`);
+                this.platform.debugExternalOutput(`Writing task manifest: taskPath='${taskPath}', actualPath='${actualPath}'`, { source: 'repository' });
                 // Resolve absolute path
                 const absoluteTaskPath = path__default.isAbsolute(actualPath)
                     ? actualPath
                     : path__default.join(rootFolder, actualPath);
                 const taskJsonPath = path__default.join(absoluteTaskPath, 'task.json');
-                this.platform.debug(`Writing to file: ${taskJsonPath}`);
+                this.platform.debugExternalOutput(`Writing to file: ${taskJsonPath}`, {
+                    source: 'repository',
+                });
                 const manifestJson = JSON.stringify(manifest, null, 2) + '\n';
                 await writeFile$1(taskJsonPath, manifestJson, 'utf-8');
             }
@@ -34516,7 +34548,9 @@ class FilesystemManifestWriter {
         if (!manifestPath) {
             throw new Error('Extension manifest path not resolved');
         }
-        this.platform.debug(`Writing extension manifest: ${manifestPath}`);
+        this.platform.debugExternalOutput(`Writing extension manifest: ${manifestPath}`, {
+            source: 'repository',
+        });
         await this.writeManifestAtPath(manifestPath, manifest);
     }
     async writeSynchronizedManifests(reader, manifestMods, synchronizedManifests) {
@@ -34534,7 +34568,7 @@ class FilesystemManifestWriter {
         }
         // Write remaining synchronized manifests without extension-level overrides.
         for (const [manifestPath, manifest] of synchronizedByPath) {
-            this.platform.debug(`Writing synchronized extension manifest: ${manifestPath}`);
+            this.platform.debugExternalOutput(`Writing synchronized extension manifest: ${manifestPath}`, { source: 'repository' });
             await this.writeManifestAtPath(manifestPath, manifest);
         }
     }
@@ -34609,7 +34643,7 @@ class FilesystemManifestWriter {
             this.platform.debug('Binary file sync: no changes required');
             return [];
         }
-        this.platform.info(`Synchronized binary file entries in extension manifests (removed ${totalRemovedCount}, added ${totalAddedCount})`);
+        this.platform.writeExternalOutput(`Synchronized binary file entries in extension manifests (removed ${totalRemovedCount}, added ${totalAddedCount})`, { source: 'repository' });
         return changedManifests;
     }
     async getManifestDirectoryScanRoots(rootFolder, fileEntries) {
@@ -34740,10 +34774,14 @@ class FilesystemManifestWriter {
             ...overrides,
         };
         this.overridesPath = resolvedOverridesPath;
-        this.platform.debug(`Writing overrides file: ${this.overridesPath}`);
+        this.platform.debugExternalOutput(`Writing overrides file: ${this.overridesPath}`, {
+            source: 'repository',
+        });
         const overridesJson = JSON.stringify(mergedOverrides, null, 2) + '\n';
         await writeFile$1(this.overridesPath, overridesJson, 'utf-8');
-        this.platform.info(`Generated overrides file: ${this.overridesPath}`);
+        this.platform.writeExternalOutput(`Generated overrides file: ${this.overridesPath}`, {
+            source: 'repository',
+        });
     }
     /**
      * Get the path to the generated overrides.json file
@@ -43762,7 +43800,7 @@ async function packageExtension(options, tfx, platform) {
             if (shouldUpdateTaskVersion) {
                 if (resolvedTaskUpdateOptions.extensionVersion) {
                     if (resolvedTaskUpdateOptions.extensionVersion.split('.').length > 3) {
-                        platform.warning(`Version '${resolvedTaskUpdateOptions.extensionVersion}' contains a 4-part revision which is not supported in task.json (Major, Minor, Patch only). The revision part will be ignored when updating task versions.`);
+                        platform.warningExternalOutput(`Version '${resolvedTaskUpdateOptions.extensionVersion}' contains a 4-part revision which is not supported in task.json (Major, Minor, Patch only). The revision part will be ignored when updating task versions.`, { source: 'repository' });
                     }
                     await editor.updateAllTaskVersions(resolvedTaskUpdateOptions.extensionVersion, taskVersionUpdateType);
                 }
@@ -43787,7 +43825,9 @@ async function packageExtension(options, tfx, platform) {
             // Get overrides file path if generated
             const overridesPath = writer.getOverridesPath();
             if (overridesPath) {
-                platform.debug(`Using overrides file: ${overridesPath}`);
+                platform.debugExternalOutput(`Using overrides file: ${overridesPath}`, {
+                    source: 'repository',
+                });
                 args.option('--overrides-file', overridesPath);
             }
             else if (options.overridesFile) {
@@ -43801,7 +43841,9 @@ async function packageExtension(options, tfx, platform) {
             platform.info('Task manifests updated successfully');
         }
         catch (err) {
-            platform.error(`Failed to update task manifests: ${err.message}`);
+            platform.errorExternalOutput(`Failed to update task manifests: ${err.message}`, {
+                source: 'repository',
+            });
             throw err;
         }
     }
@@ -43813,9 +43855,13 @@ async function packageExtension(options, tfx, platform) {
         const result = await tfx.execute(args.build(), { captureJson: true });
         if (result.exitCode !== 0) {
             const details = (result.stderr || result.stdout || '').trim();
-            platform.error(`tfx exited with code ${result.exitCode}`);
+            platform.errorExternalOutput(`tfx exited with code ${result.exitCode}`, {
+                source: 'childProcess',
+            });
             if (details) {
-                platform.debug(`tfx extension create details: ${details}`);
+                platform.debugExternalOutput(`tfx extension create details: ${details}`, {
+                    source: 'childProcess',
+                });
             }
             throw new Error(`tfx extension create failed with exit code ${result.exitCode}${details ? `: ${details}` : ''}`);
         }
@@ -43825,7 +43871,7 @@ async function packageExtension(options, tfx, platform) {
             throw new Error('tfx did not return expected JSON output with path');
         }
         platform.setVariable('vsixFile', json.path, false, true);
-        platform.info(`Packaged extension: ${json.path}`);
+        platform.writeExternalOutput(`Packaged extension: ${json.path}`, { source: 'childProcess' });
         return {
             vsixFile: json.path,
             extensionId: json.id || extensionId || '',
@@ -43859,7 +43905,9 @@ async function executeTfxPublish(tfx, args, platform, options, publishedVsixFile
     // Execute tfx
     const result = await tfx.execute(args.build(), { captureJson: true });
     if (result.exitCode !== 0) {
-        platform.error(`tfx exited with code ${result.exitCode}`);
+        platform.errorExternalOutput(`tfx exited with code ${result.exitCode}`, {
+            source: 'childProcess',
+        });
         throw new Error(`tfx extension publish failed with exit code ${result.exitCode}`);
     }
     // Parse JSON result
@@ -43883,7 +43931,7 @@ async function executeTfxPublish(tfx, args, platform, options, publishedVsixFile
             }
             catch (error) {
                 const errorMessage = error instanceof Error ? error.message : String(error);
-                platform.debug(`Could not read VSIX metadata from ${metadataVsixFile}: ${errorMessage}`);
+                platform.debugExternalOutput(`Could not read VSIX metadata from ${metadataVsixFile}: ${errorMessage}`, { source: 'repository' });
             }
         }
     }
@@ -43905,14 +43953,16 @@ async function executeTfxPublish(tfx, args, platform, options, publishedVsixFile
             const outputVsixFile = join(options.outputPath, basename(vsixFile));
             await mkdir$1(options.outputPath, { recursive: true });
             await copyFile$2(vsixFile, outputVsixFile);
-            platform.debug(`Copied published VSIX to output path: ${outputVsixFile}`);
+            platform.debugExternalOutput(`Copied published VSIX to output path: ${outputVsixFile}`, {
+                source: 'repository',
+            });
             vsixFile = outputVsixFile;
         }
         else {
-            platform.warning(`Could not copy VSIX to output path because source file was not found: ${vsixFile}`);
+            platform.warningExternalOutput(`Could not copy VSIX to output path because source file was not found: ${vsixFile}`, { source: 'repository' });
         }
     }
-    platform.info(`Published extension: ${extensionId || '(unknown id)'} v${extensionVersion || '(unknown version)'}`);
+    platform.writeExternalOutput(`Published extension: ${extensionId || '(unknown id)'} v${extensionVersion || '(unknown version)'}`, { source: options.publishSource === 'vsix' ? 'repository' : 'remote' });
     return {
         published: json.published === true,
         vsixFile,
@@ -44033,7 +44083,7 @@ async function publishExtension(options, auth, tfx, platform) {
                 if (shouldUpdateTaskVersion) {
                     if (resolvedTaskUpdateOptions.extensionVersion) {
                         if (resolvedTaskUpdateOptions.extensionVersion.split('.').length > 3) {
-                            platform.warning(`Version '${resolvedTaskUpdateOptions.extensionVersion}' contains a 4-part revision which is not supported in task.json (Major, Minor, Patch only). The revision part will be ignored when updating task versions.`);
+                            platform.warningExternalOutput(`Version '${resolvedTaskUpdateOptions.extensionVersion}' contains a 4-part revision which is not supported in task.json (Major, Minor, Patch only). The revision part will be ignored when updating task versions.`, { source: 'repository' });
                         }
                         await editor.updateAllTaskVersions(resolvedTaskUpdateOptions.extensionVersion, taskVersionUpdateType);
                     }
@@ -44058,7 +44108,9 @@ async function publishExtension(options, auth, tfx, platform) {
                 // Get overrides file path if generated
                 const overridesPath = writer.getOverridesPath();
                 if (overridesPath) {
-                    platform.debug(`Using overrides file: ${overridesPath}`);
+                    platform.debugExternalOutput(`Using overrides file: ${overridesPath}`, {
+                        source: 'repository',
+                    });
                     args.option('--overrides-file', overridesPath);
                 }
                 else if (options.overridesFile) {
@@ -44072,7 +44124,9 @@ async function publishExtension(options, auth, tfx, platform) {
                 platform.info('Task manifests updated successfully');
             }
             catch (err) {
-                platform.error(`Failed to update task manifests: ${err.message}`);
+                platform.errorExternalOutput(`Failed to update task manifests: ${err.message}`, {
+                    source: 'repository',
+                });
                 throw err;
             }
         }
@@ -44129,7 +44183,9 @@ async function publishExtension(options, auth, tfx, platform) {
             const writer = await editor.toWriter();
             const tempDir = platform.getTempDir();
             const tempVsixFile = `${tempDir}/temp-${Date.now()}.vsix`;
-            platform.debug(`Writing modified VSIX to: ${tempVsixFile}`);
+            platform.debugExternalOutput(`Writing modified VSIX to: ${tempVsixFile}`, {
+                source: 'repository',
+            });
             await writer.writeToFile(tempVsixFile);
             await writer.close();
             await reader.close();
@@ -44175,7 +44231,7 @@ async function patchExtension(options, platform) {
             await writer.close();
             await rm$1(staging, { recursive: true, force: true });
         }
-        platform.info(`Patched VSIX: ${vsixFile}`);
+        platform.writeExternalOutput(`Patched VSIX: ${vsixFile}`, { source: 'repository' });
         return { vsixFile };
     }
     finally {
@@ -44195,7 +44251,7 @@ async function patchExtension(options, platform) {
  * @returns Show result with extension metadata
  */
 async function showExtension(options, auth, tfx, platform) {
-    platform.info(`Querying extension ${options.publisherId}.${options.extensionId}...`);
+    platform.writeExternalOutput(`Querying extension ${options.publisherId}.${options.extensionId}...`, { source: 'remote' });
     const extensionId = options.extensionId;
     // Build tfx arguments
     const args = new ArgBuilder()
@@ -44221,9 +44277,13 @@ async function showExtension(options, auth, tfx, platform) {
     const result = await tfx.execute(args.build(), { captureJson: true });
     if (result.exitCode !== 0) {
         const details = (result.stderr || result.stdout || '').trim();
-        platform.error(`tfx exited with code ${result.exitCode}`);
+        platform.errorExternalOutput(`tfx exited with code ${result.exitCode}`, {
+            source: 'childProcess',
+        });
         if (details) {
-            platform.debug(`tfx extension show details: ${details}`);
+            platform.debugExternalOutput(`tfx extension show details: ${details}`, {
+                source: 'childProcess',
+            });
         }
         throw new Error(`tfx extension show failed with exit code ${result.exitCode}${details ? `: ${details}` : ''}`);
     }
@@ -44242,9 +44302,11 @@ async function showExtension(options, auth, tfx, platform) {
         tags: json.tags,
         ...json, // Include all other fields
     };
-    platform.info(`Extension: ${metadata.name || metadata.id} v${metadata.version}`);
+    platform.writeExternalOutput(`Extension: ${metadata.name || metadata.id} v${metadata.version}`, {
+        source: 'remote',
+    });
     if (metadata.description) {
-        platform.info(`Description: ${metadata.description}`);
+        platform.writeExternalOutput(`Description: ${metadata.description}`, { source: 'remote' });
     }
     return {
         metadata,
@@ -44296,7 +44358,7 @@ async function downloadVsix(options, auth, tfx, platform) {
     finally {
         await rm$1(staging, { recursive: true, force: true });
     }
-    platform.info(`Downloaded VSIX: ${vsixFile}`);
+    platform.writeExternalOutput(`Downloaded VSIX: ${vsixFile}`, { source: 'repository' });
     return { vsixFile };
 }
 
@@ -44313,7 +44375,7 @@ async function downloadVsix(options, auth, tfx, platform) {
  */
 async function unpublishExtension(options, auth, tfx, platform) {
     const identity = await resolveExtensionIdentity(options, platform, 'unpublish');
-    platform.info(`Unpublishing extension ${identity.publisherId}.${identity.extensionId}...`);
+    platform.writeExternalOutput(`Unpublishing extension ${identity.publisherId}.${identity.extensionId}...`, { source: options.publisherId && options.extensionId ? 'remote' : 'repository' });
     const extensionId = identity.extensionId;
     // Build tfx arguments
     const args = new ArgBuilder()
@@ -44338,10 +44400,12 @@ async function unpublishExtension(options, auth, tfx, platform) {
     // Execute tfx
     const result = await tfx.execute(args.build(), { captureJson: true });
     if (result.exitCode !== 0) {
-        platform.error(`tfx exited with code ${result.exitCode}`);
+        platform.errorExternalOutput(`tfx exited with code ${result.exitCode}`, {
+            source: 'childProcess',
+        });
         throw new Error(`tfx extension unpublish failed with exit code ${result.exitCode}`);
     }
-    platform.info(`Successfully unpublished extension: ${identity.publisherId}.${extensionId}`);
+    platform.writeExternalOutput(`Successfully unpublished extension: ${identity.publisherId}.${extensionId}`, { source: options.publisherId && options.extensionId ? 'remote' : 'repository' });
     return {
         success: true,
         extensionId,
@@ -44366,7 +44430,7 @@ async function shareExtension(options, auth, tfx, platform) {
         throw new Error('shareWith must contain at least one organization');
     }
     const identity = await resolveExtensionIdentity(options, platform, 'share');
-    platform.info(`Sharing extension ${identity.publisherId}.${identity.extensionId} with ${options.shareWith.length} organization(s)...`);
+    platform.writeExternalOutput(`Sharing extension ${identity.publisherId}.${identity.extensionId} with ${options.shareWith.length} organization(s)...`, { source: options.publisherId && options.extensionId ? 'remote' : 'repository' });
     const extensionId = identity.extensionId;
     const normalizedOrganizations = normalizeOrganizationIdentifiers(options.shareWith);
     // Build tfx arguments
@@ -44395,10 +44459,12 @@ async function shareExtension(options, auth, tfx, platform) {
     // Execute tfx
     const result = await tfx.execute(args.build(), { captureJson: true });
     if (result.exitCode !== 0) {
-        platform.error(`tfx exited with code ${result.exitCode}`);
+        platform.errorExternalOutput(`tfx exited with code ${result.exitCode}`, {
+            source: 'childProcess',
+        });
         throw new Error(`tfx extension share failed with exit code ${result.exitCode}`);
     }
-    platform.info(`Successfully shared extension with: ${normalizedOrganizations.join(', ')}`);
+    platform.writeExternalOutput(`Successfully shared extension with: ${normalizedOrganizations.join(', ')}`, { source: 'remote' });
     return {
         success: true,
         extensionId,
@@ -44424,7 +44490,7 @@ async function unshareExtension(options, auth, tfx, platform) {
         throw new Error('unshareWith must contain at least one organization');
     }
     const identity = await resolveExtensionIdentity(options, platform, 'unshare');
-    platform.info(`Unsharing extension ${identity.publisherId}.${identity.extensionId} from ${options.unshareWith.length} organization(s)...`);
+    platform.writeExternalOutput(`Unsharing extension ${identity.publisherId}.${identity.extensionId} from ${options.unshareWith.length} organization(s)...`, { source: options.publisherId && options.extensionId ? 'remote' : 'repository' });
     const extensionId = identity.extensionId;
     const normalizedOrganizations = normalizeOrganizationIdentifiers(options.unshareWith);
     // Build tfx arguments
@@ -44453,10 +44519,12 @@ async function unshareExtension(options, auth, tfx, platform) {
     // Execute tfx
     const result = await tfx.execute(args.build(), { captureJson: true });
     if (result.exitCode !== 0) {
-        platform.error(`tfx exited with code ${result.exitCode}`);
+        platform.errorExternalOutput(`tfx exited with code ${result.exitCode}`, {
+            source: 'childProcess',
+        });
         throw new Error(`tfx extension unshare failed with exit code ${result.exitCode}`);
     }
-    platform.info(`Successfully unshared extension from: ${normalizedOrganizations.join(', ')}`);
+    platform.writeExternalOutput(`Successfully unshared extension from: ${normalizedOrganizations.join(', ')}`, { source: 'remote' });
     return {
         success: true,
         extensionId,
@@ -44486,13 +44554,13 @@ async function installExtension(options, auth, tfx, platform) {
     }
     const identity = await resolveExtensionIdentity(options, platform, 'install');
     const accountUrls = normalizeAccountsToServiceUrls(options.accounts);
-    platform.info(`Installing extension ${identity.publisherId}.${identity.extensionId} to ${accountUrls.length} organization(s)...`);
+    platform.writeExternalOutput(`Installing extension ${identity.publisherId}.${identity.extensionId} to ${accountUrls.length} organization(s)...`, { source: options.publisherId && options.extensionId ? 'remote' : 'repository' });
     const extensionId = identity.extensionId;
     const accountResults = [];
     let overallExitCode = 0;
     // Install to each account
     for (const account of accountUrls) {
-        platform.info(`Installing to ${account}...`);
+        platform.writeExternalOutput(`Installing to ${account}...`, { source: 'remote' });
         // Build tfx arguments for this account
         const args = new ArgBuilder()
             .arg(['extension', 'install'])
@@ -44521,7 +44589,9 @@ async function installExtension(options, auth, tfx, platform) {
                     success: true,
                     alreadyInstalled: false,
                 });
-                platform.info(`✓ Successfully installed to ${account}`);
+                platform.writeExternalOutput(`✓ Successfully installed to ${account}`, {
+                    source: 'remote',
+                });
             }
             else if (result.exitCode === 0 && result.json === undefined) {
                 const message = 'tfx returned exit code 0 but no JSON output for install; command likely showed help or invalid arguments';
@@ -44531,7 +44601,9 @@ async function installExtension(options, auth, tfx, platform) {
                     alreadyInstalled: false,
                     error: message,
                 });
-                platform.error(`✗ Failed to install to ${account}: ${message}`);
+                platform.errorExternalOutput(`✗ Failed to install to ${account}: ${message}`, {
+                    source: 'childProcess',
+                });
                 overallExitCode = 1;
             }
             else {
@@ -44544,7 +44616,9 @@ async function installExtension(options, auth, tfx, platform) {
                         success: true,
                         alreadyInstalled: true,
                     });
-                    platform.warning(`Extension already installed in ${account} - continuing`);
+                    platform.warningExternalOutput(`Extension already installed in ${account} - continuing`, {
+                        source: 'childProcess',
+                    });
                 }
                 else {
                     accountResults.push({
@@ -44553,7 +44627,7 @@ async function installExtension(options, auth, tfx, platform) {
                         alreadyInstalled: false,
                         error: `Exit code ${result.exitCode}`,
                     });
-                    platform.error(`✗ Failed to install to ${account}: exit code ${result.exitCode}`);
+                    platform.errorExternalOutput(`✗ Failed to install to ${account}: exit code ${result.exitCode}`, { source: 'childProcess' });
                     overallExitCode = result.exitCode;
                 }
             }
@@ -44566,13 +44640,15 @@ async function installExtension(options, auth, tfx, platform) {
                 alreadyInstalled: false,
                 error: errorMessage,
             });
-            platform.error(`✗ Failed to install to ${account}: ${errorMessage}`);
+            platform.errorExternalOutput(`✗ Failed to install to ${account}: ${errorMessage}`, {
+                source: 'childProcess',
+            });
             overallExitCode = 1;
         }
     }
     const allSuccess = accountResults.every((r) => r.success);
     const successCount = accountResults.filter((r) => r.success).length;
-    platform.info(`Installation complete: ${successCount}/${accountUrls.length} succeeded`);
+    platform.writeExternalOutput(`Installation complete: ${successCount}/${accountUrls.length} succeeded`, { source: 'remote' });
     return {
         extensionId,
         publisherId: identity.publisherId,
@@ -44655,17 +44731,21 @@ async function resolveIdentity(options, platform) {
             if (!options.vsixFile) {
                 throw new Error('vsix-file is required when use is "vsix".');
             }
-            platform.debug(`Publisher ID or Extension ID not specified, reading from VSIX: ${options.vsixFile}.`);
+            platform.debugExternalOutput(`Publisher ID or Extension ID not specified, reading from VSIX: ${options.vsixFile}.`, { source: 'repository' });
             const reader = await VsixReader.open(options.vsixFile);
             try {
                 const metadata = await reader.getMetadata();
                 if (!publisherId) {
                     publisherId = metadata.publisher;
-                    platform.debug(`Using publisher ID from VSIX: ${publisherId}`);
+                    platform.debugExternalOutput(`Using publisher ID from VSIX: ${publisherId}`, {
+                        source: 'repository',
+                    });
                 }
                 if (!extensionId) {
                     extensionId = metadata.extensionId;
-                    platform.debug(`Using extension ID from VSIX: ${extensionId}`);
+                    platform.debugExternalOutput(`Using extension ID from VSIX: ${extensionId}`, {
+                        source: 'repository',
+                    });
                 }
             }
             finally {
@@ -44677,17 +44757,21 @@ async function resolveIdentity(options, platform) {
                 ? options.manifestGlobs
                 : ['vss-extension.json'];
             const rootFolder = options.rootFolder || cwd();
-            platform.debug(`Publisher ID or Extension ID not specified, reading from manifest (rootFolder: ${rootFolder}, globs: ${manifestGlobs.join(', ')}).`);
+            platform.debugExternalOutput(`Publisher ID or Extension ID not specified, reading from manifest (rootFolder: ${rootFolder}, globs: ${manifestGlobs.join(', ')}).`, { source: 'repository' });
             const reader = new FilesystemManifestReader({ rootFolder, manifestGlobs, platform });
             try {
                 const metadata = await reader.getMetadata();
                 if (!publisherId) {
                     publisherId = metadata.publisher;
-                    platform.debug(`Using publisher ID from manifest: ${publisherId}`);
+                    platform.debugExternalOutput(`Using publisher ID from manifest: ${publisherId}`, {
+                        source: 'repository',
+                    });
                 }
                 if (!extensionId) {
                     extensionId = metadata.extensionId;
-                    platform.debug(`Using extension ID from manifest: ${extensionId}`);
+                    platform.debugExternalOutput(`Using extension ID from manifest: ${extensionId}`, {
+                        source: 'repository',
+                    });
                 }
             }
             finally {
@@ -44744,22 +44828,22 @@ async function queryVersion(options, auth, tfx, platform) {
                 else {
                     marketplaceVersion = version;
                     const incrementedVersion = applyVersionAction(version, marketplaceVersionAction);
-                    platform.info(`Marketplace version : ${version}`);
+                    platform.writeExternalOutput(`Marketplace version : ${version}`, { source: 'remote' });
                     if (incrementedVersion !== version) {
-                        platform.info(`After ${marketplaceVersionAction}   : ${incrementedVersion}`);
+                        platform.writeExternalOutput(`After ${marketplaceVersionAction}   : ${incrementedVersion}`, { source: 'remote' });
                     }
                     if (parseSemver(incrementedVersion)) {
                         candidates.push({ version: incrementedVersion, source: 'marketplace' });
                     }
                     else {
-                        platform.warning(`Marketplace version '${incrementedVersion}' is not valid semver; skipping.`);
+                        platform.warningExternalOutput(`Marketplace version '${incrementedVersion}' is not valid semver; skipping.`, { source: 'remote' });
                     }
                 }
             }
             catch (error) {
                 // Extension not found (first publish) — skip marketplace source
                 const message = error instanceof Error ? error.message : String(error);
-                platform.warning(`Could not query marketplace version: ${message}. Skipping marketplace source.`);
+                platform.warningExternalOutput(`Could not query marketplace version: ${message}. Skipping marketplace source.`, { source: 'remote' });
             }
         }
         else if (keyword === 'manifest') {
@@ -44772,11 +44856,13 @@ async function queryVersion(options, auth, tfx, platform) {
                 try {
                     const metadata = await reader.getMetadata();
                     if (metadata.version && parseSemver(metadata.version)) {
-                        platform.info(`Manifest version    : ${metadata.version}`);
+                        platform.writeExternalOutput(`Manifest version    : ${metadata.version}`, {
+                            source: 'repository',
+                        });
                         candidates.push({ version: metadata.version, source: 'manifest' });
                     }
                     else {
-                        platform.debug(`Manifest version '${metadata.version ?? ''}' is not valid semver; skipping.`);
+                        platform.debugExternalOutput(`Manifest version '${metadata.version ?? ''}' is not valid semver; skipping.`, { source: 'repository' });
                     }
                 }
                 finally {
@@ -44785,7 +44871,7 @@ async function queryVersion(options, auth, tfx, platform) {
             }
             catch (error) {
                 const message = error instanceof Error ? error.message : String(error);
-                platform.warning(`Could not read manifest version: ${message}. Skipping manifest source.`);
+                platform.warningExternalOutput(`Could not read manifest version: ${message}. Skipping manifest source.`, { source: 'repository' });
             }
         }
         else if (keyword === 'vsix') {
@@ -44798,11 +44884,13 @@ async function queryVersion(options, auth, tfx, platform) {
                     try {
                         const metadata = await reader.getMetadata();
                         if (metadata.version && parseSemver(metadata.version)) {
-                            platform.info(`VSIX version        : ${metadata.version}`);
+                            platform.writeExternalOutput(`VSIX version        : ${metadata.version}`, {
+                                source: 'repository',
+                            });
                             candidates.push({ version: metadata.version, source: 'vsix' });
                         }
                         else {
-                            platform.debug(`VSIX version '${metadata.version ?? ''}' is not valid semver; skipping.`);
+                            platform.debugExternalOutput(`VSIX version '${metadata.version ?? ''}' is not valid semver; skipping.`, { source: 'repository' });
                         }
                     }
                     finally {
@@ -44811,18 +44899,20 @@ async function queryVersion(options, auth, tfx, platform) {
                 }
                 catch (error) {
                     const message = error instanceof Error ? error.message : String(error);
-                    platform.warning(`Could not read VSIX version: ${message}. Skipping vsix source.`);
+                    platform.warningExternalOutput(`Could not read VSIX version: ${message}. Skipping vsix source.`, { source: 'repository' });
                 }
             }
         }
         else if (parseSemver(entry)) {
             // Valid semver literal
-            platform.info(`Literal version     : ${entry}`);
+            platform.writeExternalOutput(`Literal version     : ${entry}`, { source: 'remote' });
             candidates.push({ version: entry, source: 'literal' });
         }
         else {
             // Not a recognized keyword and not valid semver — skip silently (debug only)
-            platform.debug(`Skipping unrecognized version source: '${entry}'`);
+            platform.debugExternalOutput(`Skipping unrecognized version source: '${entry}'`, {
+                source: 'remote',
+            });
         }
     }
     if (candidates.length === 0) {
@@ -44836,7 +44926,9 @@ async function queryVersion(options, auth, tfx, platform) {
             winner = candidates[i];
         }
     }
-    platform.info(`Resolved version    : ${winner.version} (from ${winner.source})`);
+    platform.writeExternalOutput(`Resolved version    : ${winner.version} (from ${winner.source})`, {
+        source: winner.source === 'manifest' || winner.source === 'vsix' ? 'repository' : 'remote',
+    });
     // Set outputs
     const currentVersion = marketplaceVersion ?? winner.version;
     platform.setVariable('currentVersion', currentVersion, false, true);
@@ -44864,9 +44956,13 @@ async function queryVersion(options, auth, tfx, platform) {
 async function waitForValidation(options, auth, tfx, platform) {
     const identity = await resolveExtensionIdentity(options, platform, 'wait-for-validation');
     const resolvedVersion = options.extensionVersion || identity.version;
-    platform.info(`Validating extension ${identity.publisherId}.${identity.extensionId}` +
+    platform.writeExternalOutput(`Validating extension ${identity.publisherId}.${identity.extensionId}` +
         (resolvedVersion ? ` v${resolvedVersion}` : '') +
-        '...');
+        '...', {
+        source: options.publisherId && options.extensionId && (!resolvedVersion || options.extensionVersion)
+            ? 'remote'
+            : 'repository',
+    });
     const extensionId = identity.extensionId;
     // Retry configuration (aligned with wait-for-installation)
     const timeoutMinutes = options.timeoutMinutes ?? 10;
@@ -44878,7 +44974,9 @@ async function waitForValidation(options, auth, tfx, platform) {
     let lastExitCode = 0;
     while (attempts < maxRetries) {
         attempts++;
-        platform.info(`Validation attempt ${attempts}/${maxRetries}...`);
+        platform.writeExternalOutput(`Validation attempt ${attempts}/${maxRetries}...`, {
+            source: 'remote',
+        });
         // Build tfx arguments
         const args = new ArgBuilder()
             .arg(['extension', 'isvalid'])
@@ -44934,14 +45032,18 @@ async function waitForValidation(options, auth, tfx, platform) {
                         platform.info('⏳ Validation pending, retrying...');
                         // Wait before retry
                         if (attempts < maxRetries) {
-                            platform.debug(`Waiting ${pollingIntervalSeconds}s before retry...`);
+                            platform.debugExternalOutput(`Waiting ${pollingIntervalSeconds}s before retry...`, {
+                                source: 'remote',
+                            });
                             await sleep(pollingIntervalMs);
                         }
                         break;
                     case 'failed':
                     case 'error':
                         logValidationFailureDetails(json, platform);
-                        platform.error(`✗ Extension validation failed: ${lastStatus}`);
+                        platform.errorExternalOutput(`✗ Extension validation failed: ${lastStatus}`, {
+                            source: 'remote',
+                        });
                         return {
                             status: lastStatus,
                             isValid: false,
@@ -44951,7 +45053,9 @@ async function waitForValidation(options, auth, tfx, platform) {
                             exitCode: result.exitCode,
                         };
                     default:
-                        platform.warning(`Unknown validation status: ${lastStatus}`);
+                        platform.warningExternalOutput(`Unknown validation status: ${lastStatus}`, {
+                            source: 'remote',
+                        });
                         break;
                 }
             }
@@ -44971,7 +45075,9 @@ async function waitForValidation(options, auth, tfx, platform) {
                 throw fatalError;
             }
             const errorMessage = err instanceof Error ? err.message : String(err);
-            platform.error(`Validation attempt ${attempts} failed: ${errorMessage}`);
+            platform.errorExternalOutput(`Validation attempt ${attempts} failed: ${errorMessage}`, {
+                source: 'remote',
+            });
             if (attempts >= maxRetries) {
                 throw err;
             }
@@ -44980,7 +45086,7 @@ async function waitForValidation(options, auth, tfx, platform) {
         }
     }
     // Max retries reached
-    platform.error(`✗ Extension validation timed out after ${attempts} attempts (status: ${lastStatus})`);
+    platform.errorExternalOutput(`✗ Extension validation timed out after ${attempts} attempts (status: ${lastStatus})`, { source: 'remote' });
     return {
         status: lastStatus,
         isValid: false,
@@ -45020,7 +45126,7 @@ function logValidationFailureDetails(json, platform) {
             : undefined);
     if (!parsed?.results?.length) {
         if (typeof json.message === 'string' && json.message.trim().length > 0) {
-            platform.error(`Validation message: ${json.message}`);
+            platform.errorExternalOutput(`Validation message: ${json.message}`, { source: 'remote' });
         }
         return;
     }
@@ -45032,10 +45138,10 @@ function logValidationFailureDetails(json, platform) {
         const message = step.message?.trim() || '';
         const line = `${icon} ${source}: ${message}`;
         if (isSuccess) {
-            platform.info(line);
+            platform.writeExternalOutput(line, { source: 'remote' });
         }
         else {
-            platform.error(line);
+            platform.errorExternalOutput(line, { source: 'remote' });
         }
     }
 }
@@ -120102,17 +120208,17 @@ var TaskAgentApiBaseExports = requireTaskAgentApiBase();
 async function resolveExpectedTasks(options, platform) {
     // If expectedTasks is provided directly, use it
     if (options.expectedTasks && options.expectedTasks.length > 0) {
-        platform.debug(`Using ${options.expectedTasks.length} expected tasks from options`);
+        platform.debugExternalOutput(`Using ${options.expectedTasks.length} expected tasks from options`, { source: 'remote' });
         return options.expectedTasks;
     }
     // If manifestFiles are provided, read task versions from all manifests
     if (options.manifestFiles && options.manifestFiles.length > 0) {
-        platform.debug(`Reading task versions from ${options.manifestFiles.length} manifest file(s)`);
+        platform.debugExternalOutput(`Reading task versions from ${options.manifestFiles.length} manifest file(s)`, { source: 'repository' });
         const rootFolder = options.rootFolder || cwd();
         const manifestFiles = await resolveManifestPaths(rootFolder, options.manifestFiles, platform);
         if (manifestFiles.length === 0) {
             const patternsStr = options.manifestFiles.join(', ');
-            platform.warning(`No manifest files found matching patterns [${patternsStr}] in '${rootFolder}'.`);
+            platform.warningExternalOutput(`No manifest files found matching patterns [${patternsStr}] in '${rootFolder}'.`, { source: 'repository' });
             if (!options.vsixFile) {
                 throw new Error(`manifestFiles was provided but no files matched patterns [${patternsStr}] in '${rootFolder}'. ` +
                     `Provide valid manifest file patterns, a vsixFile, or use expectedTasks directly.`);
@@ -120139,18 +120245,20 @@ async function resolveExpectedTasks(options, platform) {
                                         existing.id = taskManifest.id;
                                     }
                                     expectedByTask.set(taskManifest.name, existing);
-                                    platform.debug(`Found task ${taskManifest.name} v${version}`);
+                                    platform.debugExternalOutput(`Found task ${taskManifest.name} v${version}`, {
+                                        source: 'repository',
+                                    });
                                 }
                             }
                             catch (error) {
                                 const errorMessage = error instanceof Error ? error.message : String(error);
-                                platform.warning(`Failed to read task manifest ${taskPath}: ${errorMessage}`);
+                                platform.warningExternalOutput(`Failed to read task manifest ${taskPath}: ${errorMessage}`, { source: 'repository' });
                             }
                         }
                     }
                     catch (error) {
                         const errorMessage = error instanceof Error ? error.message : String(error);
-                        platform.warning(`Failed to read manifest ${manifestFile}: ${errorMessage}`);
+                        platform.warningExternalOutput(`Failed to read manifest ${manifestFile}: ${errorMessage}`, { source: 'repository' });
                     }
                 }
                 const tasks = [...expectedByTask.entries()].map(([name, { id, versions }]) => ({
@@ -120159,20 +120267,24 @@ async function resolveExpectedTasks(options, platform) {
                     versions: [...versions],
                 }));
                 if (tasks.length > 0) {
-                    platform.debug(`Resolved ${tasks.length} task(s) from manifest file(s)`);
+                    platform.debugExternalOutput(`Resolved ${tasks.length} task(s) from manifest file(s)`, {
+                        source: 'repository',
+                    });
                     return tasks;
                 }
             }
             catch (error) {
                 const errorMessage = error instanceof Error ? error.message : String(error);
-                platform.warning(`Failed to resolve tasks from manifest files: ${errorMessage}`);
+                platform.warningExternalOutput(`Failed to resolve tasks from manifest files: ${errorMessage}`, { source: 'repository' });
             }
         }
     }
     // If vsixFile is provided, read task versions from VSIX
     if (options.vsixFile) {
         try {
-            platform.debug(`Reading task versions from VSIX: ${options.vsixFile}`);
+            platform.debugExternalOutput(`Reading task versions from VSIX: ${options.vsixFile}`, {
+                source: 'repository',
+            });
             const reader = await VsixReader.open(options.vsixFile);
             try {
                 const tasksInfo = await reader.getTasksInfo();
@@ -120181,7 +120293,9 @@ async function resolveExpectedTasks(options, platform) {
                     id: task.id,
                     versions: [task.version],
                 }));
-                platform.debug(`Resolved ${tasks.length} tasks from VSIX`);
+                platform.debugExternalOutput(`Resolved ${tasks.length} tasks from VSIX`, {
+                    source: 'repository',
+                });
                 return tasks;
             }
             finally {
@@ -120190,7 +120304,9 @@ async function resolveExpectedTasks(options, platform) {
         }
         catch (error) {
             const errorMessage = error instanceof Error ? error.message : String(error);
-            platform.warning(`Failed to read VSIX ${options.vsixFile}: ${errorMessage}`);
+            platform.warningExternalOutput(`Failed to read VSIX ${options.vsixFile}: ${errorMessage}`, {
+                source: 'repository',
+            });
         }
     }
     // No expected tasks specified
@@ -120205,13 +120321,13 @@ async function waitForInstallation(options, auth, platform) {
     const accountUrls = normalizeAccountsToServiceUrls(options.accounts);
     const timeoutMs = (options.timeoutMinutes ?? 10) * 60_000;
     const pollingIntervalMs = (options.pollingIntervalSeconds ?? 30) * 1000;
-    platform.debug(`Verifying installation of ${identity.publisherId}.${identity.extensionId} in ${accountUrls.length} account(s)`);
+    platform.debugExternalOutput(`Verifying installation of ${identity.publisherId}.${identity.extensionId} in ${accountUrls.length} account(s)`, { source: options.publisherId && options.extensionId ? 'remote' : 'repository' });
     // Resolve expected tasks with versions
     const expectedTasks = await resolveExpectedTasks(options, platform);
     const accountResults = [];
     for (const accountUrl of accountUrls) {
-        platform.debug(`Checking account: ${accountUrl}`);
-        platform.info(`Polling for task availability (timeout: ${options.timeoutMinutes ?? 10} minutes, interval: ${options.pollingIntervalSeconds ?? 30} seconds)`);
+        platform.debugExternalOutput(`Checking account: ${accountUrl}`, { source: 'remote' });
+        platform.writeExternalOutput(`Polling for task availability (timeout: ${options.timeoutMinutes ?? 10} minutes, interval: ${options.pollingIntervalSeconds ?? 30} seconds)`, { source: 'remote' });
         try {
             // Create Azure DevOps API connection
             if (!auth.token) {
@@ -120255,7 +120371,7 @@ async function waitForInstallation(options, auth, platform) {
                 pollCount++;
                 const remainingMs = deadline - Date.now();
                 const remainingMinutes = Math.ceil(remainingMs / 60_000);
-                platform.info(`Poll attempt ${pollCount} (${remainingMinutes} minute(s) remaining)`);
+                platform.writeExternalOutput(`Poll attempt ${pollCount} (${remainingMinutes} minute(s) remaining)`, { source: 'remote' });
                 try {
                     const installedTasks = [];
                     const missingTasks = [];
@@ -120267,7 +120383,7 @@ async function waitForInstallation(options, auth, platform) {
                         // only when at least one task UUID is still unknown
                         let allTasksPayload;
                         if (tasksNeedingDiscovery.length > 0) {
-                            platform.debug(`Querying all task definitions to discover UUIDs for: ${tasksNeedingDiscovery.map((t) => t.name).join(', ')}`);
+                            platform.debugExternalOutput(`Querying all task definitions to discover UUIDs for: ${tasksNeedingDiscovery.map((t) => t.name).join(', ')}`, { source: options.expectedTasks?.length ? 'remote' : 'repository' });
                             allTasksPayload = (await taskAgentApi.getTaskDefinitions()) ?? [];
                         }
                         for (const expectedTask of expectedTasks) {
@@ -120282,7 +120398,7 @@ async function waitForInstallation(options, auth, platform) {
                                 if (found?.id) {
                                     uuid = found.id;
                                     discoveredUuids.set(expectedTask, uuid);
-                                    platform.debug(`Discovered UUID ${uuid} for task ${expectedTask.name}`);
+                                    platform.debugExternalOutput(`Discovered UUID ${uuid} for task ${expectedTask.name}`, { source: 'remote' });
                                 }
                             }
                             if (!uuid) {
@@ -120294,7 +120410,7 @@ async function waitForInstallation(options, auth, platform) {
                                 continue;
                             }
                             // Query all versions for this specific task via UUID
-                            platform.debug(`Querying all versions for task ${expectedTask.name} (UUID: ${uuid})`);
+                            platform.debugExternalOutput(`Querying all versions for task ${expectedTask.name} (UUID: ${uuid})`, { source: 'remote' });
                             // The concrete TaskAgentApi class drops the allVersions param when forwarding to super,
                             // so we call the base class prototype directly to pass allVersions=true.
                             const taskVersionsRaw = await TaskAgentApiBaseExports.TaskAgentApiBase.prototype.getTaskDefinitions.call(taskAgentApi, uuid, undefined, undefined, true);
@@ -120316,15 +120432,15 @@ async function waitForInstallation(options, auth, platform) {
                                         !exactMatchTask.contributionIdentifier
                                             .toLowerCase()
                                             .startsWith(expectedContribPrefix.toLowerCase())) {
-                                        platform.error(`Task ${expectedTask.name}@${expectedVer} version was found but its ` +
+                                        platform.errorExternalOutput(`Task ${expectedTask.name}@${expectedVer} version was found but its ` +
                                             `contributionIdentifier '${exactMatchTask.contributionIdentifier}' does not match ` +
                                             `expected extension '${expectedContribPrefix}*'. ` +
-                                            `This task belongs to a different extension.`);
+                                            `This task belongs to a different extension.`, { source: 'remote' });
                                         missingVersions.push(`${expectedTask.name}@${expectedVer}`);
                                         continue;
                                     }
                                     pendingVersions.delete(expectedVer);
-                                    platform.info(`✅ ${expectedTask.name}@${expectedVer} is now available`);
+                                    platform.writeExternalOutput(`✅ ${expectedTask.name}@${expectedVer} is now available`, { source: 'remote' });
                                     continue;
                                 }
                                 // Check if a higher minor/patch is already installed for the same major version line
@@ -120354,7 +120470,7 @@ async function waitForInstallation(options, auth, platform) {
                                 }
                                 // Version not yet present — keep polling
                                 missingVersions.push(`${expectedTask.name}@${expectedVer}`);
-                                platform.debug(`Version ${expectedVer} not yet available for task ${expectedTask.name}`);
+                                platform.debugExternalOutput(`Version ${expectedVer} not yet available for task ${expectedTask.name}`, { source: options.expectedTasks?.length ? 'remote' : 'repository' });
                             }
                             // Record installed versions for reporting
                             for (const installedTask of taskVersions) {
@@ -120377,13 +120493,13 @@ async function waitForInstallation(options, auth, platform) {
                             finalMissingVersions = missingVersions;
                             const uniqueTasks = new Set(expectedTasks.map((t) => t.name));
                             const totalExpectedVersions = expectedTasks.reduce((sum, t) => sum + t.versions.length, 0);
-                            platform.info(`✓ All ${uniqueTasks.size} expected task(s) with ${totalExpectedVersions} version(s) found in ${accountUrl}`);
+                            platform.writeExternalOutput(`✓ All ${uniqueTasks.size} expected task(s) with ${totalExpectedVersions} version(s) found in ${accountUrl}`, { source: 'remote' });
                         }
                         else if (missingTasks.length > 0) {
-                            platform.info(`Missing ${missingTasks.length} task(s): ${missingTasks.join(', ')}`);
+                            platform.writeExternalOutput(`Missing ${missingTasks.length} task(s): ${missingTasks.join(', ')}`, { source: options.expectedTasks?.length ? 'remote' : 'repository' });
                         }
                         else if (missingVersions.length > 0) {
-                            platform.info(`Missing ${missingVersions.length} version(s): ${missingVersions.join(', ')}`);
+                            platform.writeExternalOutput(`Missing ${missingVersions.length} version(s): ${missingVersions.join(', ')}`, { source: options.expectedTasks?.length ? 'remote' : 'repository' });
                         }
                     }
                     else {
@@ -120405,12 +120521,12 @@ async function waitForInstallation(options, auth, platform) {
                             finalInstalledTasks = installedTasks;
                             finalMissingTasks = missingTasks;
                             finalMissingVersions = missingVersions;
-                            platform.info(`✓ Found ${installedTasks.length} task(s) from extension in ${accountUrl}`);
+                            platform.writeExternalOutput(`✓ Found ${installedTasks.length} task(s) from extension in ${accountUrl}`, { source: 'remote' });
                         }
                     }
                     if (!found && Date.now() < deadline) {
                         // Wait before next poll
-                        platform.info(`Waiting ${pollingIntervalMs / 1000}s before next poll...`);
+                        platform.writeExternalOutput(`Waiting ${pollingIntervalMs / 1000}s before next poll...`, { source: 'remote' });
                         await new Promise((resolve) => setTimeout(resolve, pollingIntervalMs));
                     }
                 }
@@ -120420,7 +120536,7 @@ async function waitForInstallation(options, auth, platform) {
                     if (fatalError) {
                         throw fatalError;
                     }
-                    platform.debug(`Error polling for tasks: ${lastError.message}. Retrying...`);
+                    platform.debugExternalOutput(`Error polling for tasks: ${lastError.message}. Retrying...`, { source: 'remote' });
                     if (Date.now() < deadline) {
                         await new Promise((resolve) => setTimeout(resolve, pollingIntervalMs));
                     }
@@ -120428,7 +120544,7 @@ async function waitForInstallation(options, auth, platform) {
             }
             // Emit any higher-version warnings now that polling has finished
             for (const msg of higherVersionWarnings.values()) {
-                platform.warning(msg);
+                platform.warningExternalOutput(msg, { source: 'remote' });
             }
             if (found) {
                 accountResults.push({
@@ -120443,7 +120559,7 @@ async function waitForInstallation(options, auth, platform) {
                 const errorMsg = lastError
                     ? `Timeout waiting for tasks. Last error: ${lastError.message}`
                     : `Timeout waiting for tasks after ${options.timeoutMinutes ?? 10} minutes`;
-                platform.warning(errorMsg);
+                platform.warningExternalOutput(errorMsg, { source: 'remote' });
                 // Report only the versions that were never confirmed
                 const allMissingVersions = [];
                 for (const [task, pending] of pendingVersionsByTask) {
@@ -120467,7 +120583,9 @@ async function waitForInstallation(options, auth, platform) {
         }
         catch (error) {
             const errorMsg = error instanceof Error ? error.message : String(error);
-            platform.error(`Failed to verify installation in ${accountUrl}: ${errorMsg}`);
+            platform.errorExternalOutput(`Failed to verify installation in ${accountUrl}: ${errorMsg}`, {
+                source: 'remote',
+            });
             // Calculate all missing versions for expected tasks
             const allMissingVersions = [];
             for (const task of expectedTasks) {
@@ -120488,16 +120606,16 @@ async function waitForInstallation(options, auth, platform) {
     const allTasksAvailable = accountResults.every((r) => r.available && r.missingVersions.length === 0);
     // Log summary
     if (allTasksAvailable) {
-        platform.info(`✅ All tasks verified successfully across ${options.accounts.length} account(s)`);
+        platform.writeExternalOutput(`✅ All tasks verified successfully across ${options.accounts.length} account(s)`, { source: 'remote' });
     }
     else {
         const failedAccounts = accountResults.filter((r) => !r.available);
         const missingVersionAccounts = accountResults.filter((r) => r.available && r.missingVersions.length > 0);
         if (failedAccounts.length > 0) {
-            platform.warning(`❌ Failed to verify tasks in ${failedAccounts.length} account(s)`);
+            platform.warningExternalOutput(`❌ Failed to verify tasks in ${failedAccounts.length} account(s)`, { source: 'remote' });
         }
         if (missingVersionAccounts.length > 0) {
-            platform.warning(`⚠️ Missing versions found in ${missingVersionAccounts.length} account(s)`);
+            platform.warningExternalOutput(`⚠️ Missing versions found in ${missingVersionAccounts.length} account(s)`, { source: 'remote' });
         }
     }
     return {
@@ -127935,6 +128053,18 @@ class GitHubAdapter {
     error(message) {
         error(message);
     }
+    writeExternalOutput(message, options) {
+        this.info(message);
+    }
+    debugExternalOutput(message, options) {
+        this.debug(message);
+    }
+    warningExternalOutput(message, options) {
+        this.warning(message);
+    }
+    errorExternalOutput(message, options) {
+        this.error(message);
+    }
     isDebugEnabled() {
         return isDebug() || process.env.ACTIONS_STEP_DEBUG === 'true';
     }
@@ -128123,7 +128253,7 @@ async function run() {
         if (!operation) {
             throw new Error('Operation is required');
         }
-        platform.debug(`Starting operation: ${operation}`);
+        platform.debugExternalOutput(`Starting operation: ${operation}`, { source: 'remote' });
         // Validate common inputs early to fail fast
         const publisherId = platform.getInput('publisher-id');
         if (publisherId) {
@@ -128361,7 +128491,7 @@ async function runPublish(platform, tfxManager, auth) {
         platform.setOutput('vsix-file', result.vsixFile);
         platform.setOutput('vsix-file-name', basename$1(result.vsixFile));
     }
-    platform.debug(`Published: ${JSON.stringify(result)}`);
+    platform.debugExternalOutput(`Published: ${JSON.stringify(result)}`, { source: 'remote' });
 }
 async function runUnpublish(platform, tfxManager, auth) {
     await unpublishExtension({

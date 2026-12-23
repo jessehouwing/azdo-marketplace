@@ -96,7 +96,9 @@ async function executeTfxPublish(
   const result = await tfx.execute(args.build(), { captureJson: true });
 
   if (result.exitCode !== 0) {
-    platform.error(`tfx exited with code ${result.exitCode}`);
+    platform.errorExternalOutput(`tfx exited with code ${result.exitCode}`, {
+      source: 'childProcess',
+    });
     throw new Error(`tfx extension publish failed with exit code ${result.exitCode}`);
   }
 
@@ -124,7 +126,10 @@ async function executeTfxPublish(
         publisherId = metadata.publisher;
       } catch (error: unknown) {
         const errorMessage = error instanceof Error ? error.message : String(error);
-        platform.debug(`Could not read VSIX metadata from ${metadataVsixFile}: ${errorMessage}`);
+        platform.debugExternalOutput(
+          `Could not read VSIX metadata from ${metadataVsixFile}: ${errorMessage}`,
+          { source: 'repository' }
+        );
       }
     }
   } else {
@@ -149,17 +154,21 @@ async function executeTfxPublish(
       const outputVsixFile = join(options.outputPath, basename(vsixFile));
       await mkdir(options.outputPath, { recursive: true });
       await copyFile(vsixFile, outputVsixFile);
-      platform.debug(`Copied published VSIX to output path: ${outputVsixFile}`);
+      platform.debugExternalOutput(`Copied published VSIX to output path: ${outputVsixFile}`, {
+        source: 'repository',
+      });
       vsixFile = outputVsixFile;
     } else {
-      platform.warning(
-        `Could not copy VSIX to output path because source file was not found: ${vsixFile}`
+      platform.warningExternalOutput(
+        `Could not copy VSIX to output path because source file was not found: ${vsixFile}`,
+        { source: 'repository' }
       );
     }
   }
 
-  platform.info(
-    `Published extension: ${extensionId || '(unknown id)'} v${extensionVersion || '(unknown version)'}`
+  platform.writeExternalOutput(
+    `Published extension: ${extensionId || '(unknown id)'} v${extensionVersion || '(unknown version)'}`,
+    { source: options.publishSource === 'vsix' ? 'repository' : 'remote' }
   );
 
   return {
@@ -313,8 +322,9 @@ export async function publishExtension(
         if (shouldUpdateTaskVersion) {
           if (resolvedTaskUpdateOptions.extensionVersion) {
             if (resolvedTaskUpdateOptions.extensionVersion.split('.').length > 3) {
-              platform.warning(
-                `Version '${resolvedTaskUpdateOptions.extensionVersion}' contains a 4-part revision which is not supported in task.json (Major, Minor, Patch only). The revision part will be ignored when updating task versions.`
+              platform.warningExternalOutput(
+                `Version '${resolvedTaskUpdateOptions.extensionVersion}' contains a 4-part revision which is not supported in task.json (Major, Minor, Patch only). The revision part will be ignored when updating task versions.`,
+                { source: 'repository' }
               );
             }
             await editor.updateAllTaskVersions(
@@ -353,7 +363,9 @@ export async function publishExtension(
         // Get overrides file path if generated
         const overridesPath = writer.getOverridesPath();
         if (overridesPath) {
-          platform.debug(`Using overrides file: ${overridesPath}`);
+          platform.debugExternalOutput(`Using overrides file: ${overridesPath}`, {
+            source: 'repository',
+          });
           args.option('--overrides-file', overridesPath);
         } else if (options.overridesFile) {
           args.option('--overrides-file', options.overridesFile);
@@ -367,7 +379,9 @@ export async function publishExtension(
 
         platform.info('Task manifests updated successfully');
       } catch (err: unknown) {
-        platform.error(`Failed to update task manifests: ${(err as Error).message}`);
+        platform.errorExternalOutput(`Failed to update task manifests: ${(err as Error).message}`, {
+          source: 'repository',
+        });
         throw err;
       }
     }
@@ -433,7 +447,9 @@ export async function publishExtension(
       const tempDir = platform.getTempDir();
       const tempVsixFile = `${tempDir}/temp-${Date.now()}.vsix`;
 
-      platform.debug(`Writing modified VSIX to: ${tempVsixFile}`);
+      platform.debugExternalOutput(`Writing modified VSIX to: ${tempVsixFile}`, {
+        source: 'repository',
+      });
       await writer.writeToFile(tempVsixFile);
       await writer.close();
       await reader.close();

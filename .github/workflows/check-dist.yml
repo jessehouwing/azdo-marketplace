@@ -68,7 +68,7 @@ jobs:
       - name: Build and bundle
         run: |
           npm run build
-          npm run bundle
+          npm run bundle:frozen
 
       - name: Verify runtime dependency manifests
         run: |

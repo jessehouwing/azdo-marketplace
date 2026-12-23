@@ -68,7 +68,10 @@ export async function showExtension(
   tfx: TfxManager,
   platform: IPlatformAdapter
 ): Promise<ShowResult> {
-  platform.info(`Querying extension ${options.publisherId}.${options.extensionId}...`);
+  platform.writeExternalOutput(
+    `Querying extension ${options.publisherId}.${options.extensionId}...`,
+    { source: 'remote' }
+  );
 
   const extensionId = options.extensionId;
 
@@ -99,9 +102,13 @@ export async function showExtension(
 
   if (result.exitCode !== 0) {
     const details = (result.stderr || result.stdout || '').trim();
-    platform.error(`tfx exited with code ${result.exitCode}`);
+    platform.errorExternalOutput(`tfx exited with code ${result.exitCode}`, {
+      source: 'childProcess',
+    });
     if (details) {
-      platform.debug(`tfx extension show details: ${details}`);
+      platform.debugExternalOutput(`tfx extension show details: ${details}`, {
+        source: 'childProcess',
+      });
     }
     throw new Error(
       `tfx extension show failed with exit code ${result.exitCode}${details ? `: ${details}` : ''}`
@@ -125,9 +132,11 @@ export async function showExtension(
     ...json, // Include all other fields
   };
 
-  platform.info(`Extension: ${metadata.name || metadata.id} v${metadata.version}`);
+  platform.writeExternalOutput(`Extension: ${metadata.name || metadata.id} v${metadata.version}`, {
+    source: 'remote',
+  });
   if (metadata.description) {
-    platform.info(`Description: ${metadata.description}`);
+    platform.writeExternalOutput(`Description: ${metadata.description}`, { source: 'remote' });
   }
 
   return {

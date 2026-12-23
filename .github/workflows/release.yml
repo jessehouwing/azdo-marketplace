@@ -212,15 +212,15 @@ jobs:
         # Frozen bundle: restores dist runtime dependencies with `npm ci`
         # from the committed lockfile and skips `npm install`/`npm dedupe`/
         # `npm audit fix` — the release must ship exactly the dependency
-        # tree that was reviewed and committed (check-dist.yml enforces
-        # that dedupe/audit output is committed on main/PRs).
+        # tree that was reviewed and committed (check-dist.yml verifies
+        # the same frozen rebuild on main/PRs).
         run: npm run bundle:frozen
 
       - name: Verify no dependency drift after frozen bundle
         shell: bash
         # bundle.js content may legitimately change here (version bump —
         # committed below), but the dependency manifests must be untouched:
-        # any diff means the committed dist lockfile/dedupe state is stale
+        # any diff means the committed dist dependency state is stale
         # and check-dist should have caught it before releasing.
         run: |
           git diff --exit-code -- \

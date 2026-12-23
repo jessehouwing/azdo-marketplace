@@ -252,19 +252,21 @@ export async function validateBinaryAvailable(
     throw new Error('Binary name is required and must be a string');
   }
 
-  platform.debug(`Checking for required binary: ${binary}`);
+  platform.debugExternalOutput(`Checking for required binary: ${binary}`, { source: 'repository' });
 
   try {
     const binaryPath = await platform.which(binary, true);
-    platform.debug(`Found ${binary} at: ${binaryPath}`);
+    platform.debugExternalOutput(`Found ${binary} at: ${binaryPath}`, { source: 'repository' });
 
     // Log version in debug mode
     if (logVersion) {
       const version = await getBinaryVersion(binary, platform);
       if (version) {
-        platform.debug(`${binary} version: ${version}`);
+        platform.debugExternalOutput(`${binary} version: ${version}`, { source: 'childProcess' });
       } else {
-        platform.debug(`${binary} version: Unable to determine`);
+        platform.debugExternalOutput(`${binary} version: Unable to determine`, {
+          source: 'repository',
+        });
       }
     }
   } catch (error) {
@@ -350,7 +352,7 @@ export async function resolveVsixFile(
   if (!pattern.includes('*') && !pattern.includes('?')) {
     return pattern;
   }
-  platform.debug(`Pattern found in vsixFile: ${pattern}`);
+  platform.debugExternalOutput(`Pattern found in vsixFile: ${pattern}`, { source: 'repository' });
   const matches = await platform.findMatch(process.cwd(), [pattern]);
   if (matches.length === 0) {
     throw new Error(`No VSIX file found matching pattern: ${pattern}`);
@@ -360,6 +362,8 @@ export async function resolveVsixFile(
       `Multiple VSIX files found matching pattern: ${pattern}. Expected exactly one match. Found:\n${matches.join('\n')}`
     );
   }
-  platform.debug(`Resolved vsixFile pattern to: ${matches[0]}`);
+  platform.debugExternalOutput(`Resolved vsixFile pattern to: ${matches[0]}`, {
+    source: 'repository',
+  });
   return matches[0];
 }
