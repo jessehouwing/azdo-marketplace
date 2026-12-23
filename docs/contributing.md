@@ -78,6 +78,11 @@ npm run format:check
 npm run bundle
 ```
 
+CI, Check Dist, and release builds use `npm run bundle:frozen` to restore the
+committed runtime dependency locks without resolving dependency updates. Use the
+regular bundle command when intentionally updating those dependencies, and commit
+the resulting distribution changes.
+
 ## Debugging
 
 ### Unit-level debugging

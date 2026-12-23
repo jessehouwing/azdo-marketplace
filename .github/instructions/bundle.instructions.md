@@ -5,16 +5,16 @@ description: Guidance for bundling and minifying the javascript code for GitHub 
 
 # Bundling guidance
 
-## Frozen mode (release builds)
+## Frozen mode (CI and release builds)
 
 `Scripts/bundle.mjs` accepts a `--frozen` flag (`npm run bundle:frozen`):
 
 - Restores dist runtime dependencies with `npm ci` from the committed
   lockfile instead of `npm install`, and skips `npm dedupe`/`npm audit fix`.
 - `npm ci` fails hard if the regenerated dist `package.json` disagrees with
-  the committed `package-lock.json` — this is the guarantee that all
-  dedupe/audit output was committed beforehand (`check-dist.yml` enforces
-  this on main/PRs by running the regular mutating bundle and diffing).
+  the committed `package-lock.json`. CI and releases use frozen mode;
+  `check-dist.yml` verifies that rebuilding from the committed dependency
+  tree reproduces the checked-in dist files without resolving new versions.
 - Committed manifests: the entire `packages/github-action/dist/` tree, plus
   `packages/azdo-task/dist/package.json` and
   `packages/azdo-task/dist/package-lock.json` (the rest of the azdo dist is
