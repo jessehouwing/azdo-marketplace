@@ -34,15 +34,18 @@ jobs:
           # https://app.stepsecurity.io/github/jessehouwing/azdo-marketplace/actions/runs/45966271667?tab=network-events
           # Windows git/schannel needs ocsp.sectigo.com:80 during checkout to check
           # revocation of github.com's Sectigo certificate.
-          # macOS Apple daemon traffic (configuration.g.aaplimg.com, *.icloud.com,
-          # *.apple.com) and Windows OS traffic (crl.microsoft.com, dns.msftncsi.com)
-          # are background noise and intentionally not allowed.
+          # Permit the observed Microsoft CRL and DigiCert OCSP endpoints for
+          # certificate revocation checks; the Windows caller was unattributed
+          # and macOS attributed the OCSP request to softwareupdated.
+          # Other Apple and Windows background traffic remains blocked.
           allowed-endpoints: >
             github.com:443
             registry.npmjs.org:443
             api.github.com:443
             release-assets.githubusercontent.com:443
             ocsp.sectigo.com:80
+            crl.microsoft.com:443
+            ocsp.digicert.com:443
 
       - uses: actions/checkout@v7.0.1
         with:
