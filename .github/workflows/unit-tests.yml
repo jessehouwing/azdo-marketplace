@@ -24,7 +24,7 @@ jobs:
 
     steps:
       - name: Harden the runner (Block unlisted outbound calls)
-        uses: step-security/harden-runner@v2.24.0
+        uses: step-security/harden-runner@v2.24.1
         with:
           # Allow-list block mode supports GitHub-hosted Linux, macOS, and Windows:
           # https://docs.stepsecurity.io/github-actions/harden-runner#platform-capability-matrix
