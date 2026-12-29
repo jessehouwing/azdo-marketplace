@@ -936,6 +936,12 @@ describe('GitHub Action main entrypoint', () => {
 
     beforeEach(() => {
       getAuthMock.mockImplementation(async () => marketplaceAuth);
+      publishExtensionMock.mockResolvedValue({
+        exitCode: 0,
+        publisherId: 'publisher',
+        extensionId: 'extension',
+        version: '1.0.0',
+      });
     });
 
     it('requests a credential for the publisher in the manifest, honoring overrides', async () => {
@@ -996,6 +1002,23 @@ describe('GitHub Action main entrypoint', () => {
         'actions-oidc',
         platform,
         expect.objectContaining({ publisherId: 'explicit-publisher' })
+      );
+    });
+
+    it('warns about validation polling outlasting the short-lived credential', async () => {
+      const platform = createPlatformMock({
+        inputs: {
+          operation: 'publish',
+          'auth-type': 'actions-oidc',
+          'publisher-id': 'explicit-publisher',
+        },
+      });
+      githubAdapterCtorMock.mockReturnValue(platform);
+
+      await importMainAndFlush();
+
+      expect(platform.warning).toHaveBeenCalledWith(
+        expect.stringContaining("Set 'no-wait-validation: true'")
       );
     });
 

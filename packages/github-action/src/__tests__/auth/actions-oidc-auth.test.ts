@@ -22,6 +22,7 @@ const MARKETPLACE_CREDENTIAL = 'marketplace-credential';
 const MANAGED_ENV = [
   'ACTIONS_ID_TOKEN_REQUEST_URL',
   'ACTIONS_ID_TOKEN_REQUEST_TOKEN',
+  'GITHUB_ACTION_REF',
   'GITHUB_WORKFLOW_REF',
   'GITHUB_REPOSITORY',
 ];
@@ -48,6 +49,7 @@ describe('Actions OIDC Auth', () => {
     }
     process.env.ACTIONS_ID_TOKEN_REQUEST_URL = 'https://actions.example/token?api-version=2.0';
     process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN = 'runtime-request-token';
+    process.env.GITHUB_ACTION_REF = 'v6.5.0';
 
     coreMock.getIDToken.mockResolvedValue(OIDC_TOKEN);
     fetchMock.mockResolvedValue(
@@ -88,6 +90,7 @@ describe('Actions OIDC Auth', () => {
     expect(init.headers).toMatchObject({
       Authorization: `FederatedToken ${OIDC_TOKEN}`,
       'Content-Type': 'application/json',
+      'User-Agent': 'jessehouwing/azdo-marketplace/v6.5.0',
     });
     expect(JSON.parse(init.body as string)).toEqual({ publisherName: 'my-publisher' });
     expect(init.signal).toBeInstanceOf(AbortSignal);

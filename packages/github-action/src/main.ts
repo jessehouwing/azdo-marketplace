@@ -199,6 +199,7 @@ async function run(): Promise<void> {
 
     // Get authentication if needed (not required for package; conditional for query-version)
     let auth: AuthCredentials | undefined;
+    let authType: AuthType | undefined;
     const needsAuth = (() => {
       if (operation === 'package' || operation === 'patch') {
         return false;
@@ -213,7 +214,7 @@ async function run(): Promise<void> {
     })();
 
     if (needsAuth) {
-      const authType = (platform.getInput('auth-type') || 'pat') as AuthType;
+      authType = (platform.getInput('auth-type') || 'pat') as AuthType;
 
       // The Entra OIDC flow reads its token from an azure/login session through the Azure CLI
       if (authType === 'oidc' || authType === 'entra-oidc') {
@@ -279,7 +280,7 @@ async function run(): Promise<void> {
         break;
 
       case 'publish':
-        await runPublish(platform, tfxManager, auth);
+        await runPublish(platform, tfxManager, auth, authType);
         break;
 
       case 'unpublish':
@@ -422,8 +423,17 @@ async function runPackage(platform: GitHubAdapter, tfxManager: TfxManager): Prom
 async function runPublish(
   platform: GitHubAdapter,
   tfxManager: TfxManager,
-  auth: AuthCredentials
+  auth: AuthCredentials,
+  authType: AuthType | undefined
 ): Promise<void> {
+  if (authType === 'actions-oidc' && !platform.getBoolInput('no-wait-validation')) {
+    platform.warning(
+      'The Trusted Publishing credential is valid for about 15 minutes. ' +
+        "Set 'no-wait-validation: true' on publish and use 'wait-for-validation' in a separate step " +
+        'to avoid validation polling after the credential expires.'
+    );
+  }
+
   const useInput = platform.getInput('use');
   const publishSource = (useInput || 'manifest') as 'manifest' | 'vsix';
   const extensionPricingInput = platform.getInput('extension-pricing');
