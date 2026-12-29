@@ -120626,6 +120626,7 @@ async function waitForInstallation(options, auth, platform) {
 const MARKETPLACE_URL = 'https://marketplace.visualstudio.com';
 const MARKETPLACE_AUDIENCE = 'marketplace.visualstudio.com';
 const TOKEN_EXCHANGE_URL = `${MARKETPLACE_URL}/_apis/gallery/token?api-version=7.2-preview.1`;
+const MARKETPLACE_USER_AGENT = 'jessehouwing/azdo-marketplace';
 const TOKEN_EXCHANGE_TIMEOUT_MS = 30_000;
 const MAX_ERROR_DETAIL_LENGTH = 300;
 /**
@@ -120721,6 +120722,8 @@ async function requestGitHubOidcToken(platform) {
     return oidcToken;
 }
 async function exchangeForMarketplaceCredential(oidcToken, publisherId, platform) {
+    const actionRef = process.env.GITHUB_ACTION_REF || 'unknown';
+    const userAgent = `${MARKETPLACE_USER_AGENT}/${actionRef}`;
     let response;
     let body;
     try {
@@ -120730,6 +120733,7 @@ async function exchangeForMarketplaceCredential(oidcToken, publisherId, platform
                 Authorization: `FederatedToken ${oidcToken}`,
                 'Content-Type': 'application/json',
                 Accept: 'application/json',
+                'User-Agent': userAgent,
             },
             body: JSON.stringify({ publisherName: publisherId }),
             signal: AbortSignal.timeout(TOKEN_EXCHANGE_TIMEOUT_MS),
@@ -128287,6 +128291,7 @@ async function run() {
         const tfxManager = operation === 'patch' ? undefined : new TfxManager({ tfxVersion: tfxVersion, platform });
         // Get authentication if needed (not required for package; conditional for query-version)
         let auth;
+        let authType;
         const needsAuth = (() => {
             if (operation === 'package' || operation === 'patch') {
                 return false;
@@ -128298,7 +128303,7 @@ async function run() {
             return true;
         })();
         if (needsAuth) {
-            const authType = (platform.getInput('auth-type') || 'pat');
+            authType = (platform.getInput('auth-type') || 'pat');
             // The Entra OIDC flow reads its token from an azure/login session through the Azure CLI
             if (authType === 'oidc' || authType === 'entra-oidc') {
                 await validateAzureCliAvailable(platform);
@@ -128352,7 +128357,7 @@ async function run() {
                 await runPackage(platform, tfxManager);
                 break;
             case 'publish':
-                await runPublish(platform, tfxManager, auth);
+                await runPublish(platform, tfxManager, auth, authType);
                 break;
             case 'unpublish':
                 await runUnpublish(platform, tfxManager, auth);
@@ -128453,7 +128458,12 @@ async function runPackage(platform, tfxManager) {
         platform.setOutput('vsix-file-name', basename$1(result.vsixFile));
     }
 }
-async function runPublish(platform, tfxManager, auth) {
+async function runPublish(platform, tfxManager, auth, authType) {
+    if (authType === 'actions-oidc' && !platform.getBoolInput('no-wait-validation')) {
+        platform.warning('The Trusted Publishing credential is valid for about 15 minutes. ' +
+            "Set 'no-wait-validation: true' on publish and use 'wait-for-validation' in a separate step " +
+            'to avoid validation polling after the credential expires.');
+    }
     const useInput = platform.getInput('use');
     const publishSource = (useInput || 'manifest');
     const extensionPricingInput = platform.getInput('extension-pricing');

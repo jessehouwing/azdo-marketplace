@@ -4,6 +4,7 @@ import type { AuthCredentials, IPlatformAdapter } from '@extension-tasks/core';
 const MARKETPLACE_URL = 'https://marketplace.visualstudio.com';
 const MARKETPLACE_AUDIENCE = 'marketplace.visualstudio.com';
 const TOKEN_EXCHANGE_URL = `${MARKETPLACE_URL}/_apis/gallery/token?api-version=7.2-preview.1`;
+const MARKETPLACE_USER_AGENT = 'jessehouwing/azdo-marketplace';
 const TOKEN_EXCHANGE_TIMEOUT_MS = 30_000;
 const MAX_ERROR_DETAIL_LENGTH = 300;
 
@@ -134,6 +135,8 @@ async function exchangeForMarketplaceCredential(
   publisherId: string,
   platform: IPlatformAdapter
 ): Promise<string> {
+  const actionRef = process.env.GITHUB_ACTION_REF || 'unknown';
+  const userAgent = `${MARKETPLACE_USER_AGENT}/${actionRef}`;
   let response: Response;
   let body: string;
   try {
@@ -143,6 +146,7 @@ async function exchangeForMarketplaceCredential(
         Authorization: `FederatedToken ${oidcToken}`,
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        'User-Agent': userAgent,
       },
       body: JSON.stringify({ publisherName: publisherId }),
       signal: AbortSignal.timeout(TOKEN_EXCHANGE_TIMEOUT_MS),
