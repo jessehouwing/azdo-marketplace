@@ -1,6 +1,6 @@
 {
   "name": "azdo-marketplace",
-  "version": "6.0.0-alpha.1",
+  "version": "6.5.2",
   "packageManager": "npm@12.2.3",
   "description": "AzDo Marketplace",
   "repository": {
