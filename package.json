@@ -1,7 +1,7 @@
 {
   "name": "azdo-marketplace",
   "version": "6.0.0-alpha.1",
-  "packageManager": "npm@11.6.1",
+  "packageManager": "npm@12.2.3",
   "description": "AzDo Marketplace",
   "repository": {
     "type": "git",
@@ -52,24 +52,24 @@
     "@types/node": "^24.19.5",
     "@types/yauzl": "^3.4.0",
     "@types/yazl": "^3.3.1",
-    "@typescript/native": "npm:typescript@^7.0.2",
+    "@typescript/native": "npm:typescript@^7.1.2",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
     "jest": "^30.5.1",
-    "js-yaml": "^5.6.1",
+    "js-yaml": "^5.6.2",
     "prettier": "^3.10.3",
     "rollup": "^5.2.1",
     "tfx-cli": "^0.24.1",
-    "ts-jest": "^29.4.15",
+    "ts-jest": "^29.4.16",
     "ts-node": "^10.9.2",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
-    "typescript-eslint": "^8.77.0",
+    "typescript-eslint": "^8.79.0",
     "yauzl": "^3.4.0",
     "yazl": "^3.3.1"
   },
   "optionalDependencies": {
     "@rollup/rollup-linux-x64-gnu": "^5.2.1",
-    "@rollup/rollup-win32-x64-gnu": "^4.68.7",
+    "@rollup/rollup-win32-x64-gnu": "^5.2.1",
     "@rollup/rollup-win32-x64-msvc": "^5.2.1"
   },
   "overrides": {
