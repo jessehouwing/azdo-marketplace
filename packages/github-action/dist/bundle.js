@@ -36980,6 +36980,13 @@ const nameChar11 =
 //   supplementary code points rather than lone surrogates (which are illegal XML).
 // ---------------------------------------------------------------------------
 
+// XML whitespace production S ::= (#x20 | #x9 | #xD | #xA)+ (same in 1.0 and 1.1).
+// Deliberately NOT JS `\s`: `\s` also matches U+1680 and U+FEFF, which are valid
+// NameChars, so `[NameChar]+(?:\s+[NameChar]+)*` has overlapping quantifiers and
+// backtracks exponentially on a failing match (ReDoS). The separator class must
+// stay disjoint from the NameChar class.
+const XML_WS = '\\x20\\x09\\x0D\\x0A';
+
 const buildRegexes = (startChar, char, flags = '') => {
   const ncStart = startChar.replace(':', '');
   const ncChar = char.replace(':', '');
@@ -36990,7 +36997,7 @@ const buildRegexes = (startChar, char, flags = '') => {
     ncName: new RegExp(`^${ncNamePat}$`, flags),
     qName: new RegExp(`^${ncNamePat}(?::${ncNamePat})?$`, flags),
     nmToken: new RegExp(`^[${char}]+$`, flags),
-    nmTokens: new RegExp(`^[${char}]+(?:\\s+[${char}]+)*$`, flags),
+    nmTokens: new RegExp(`^[${char}]+(?:[${XML_WS}]+[${char}]+)*$`, flags),
   };
 };
 
@@ -37037,7 +37044,7 @@ const getRegexes = (xmlVersion = '1.0', asciiOnly = false) => {
  *   asciiOnly: skip unicode-aware matching, ASCII names only (default false).
  */
 const qName = (str, { xmlVersion = '1.0', asciiOnly = false } = {}) =>
-  getRegexes(xmlVersion, asciiOnly).qName.test(str);
+  typeof str === 'string' && getRegexes(xmlVersion, asciiOnly).qName.test(str);
 
 // ---------------------------------------------------------------------------
 // Memoized validator factory
@@ -37065,6 +37072,9 @@ const qName = (str, { xmlVersion = '1.0', asciiOnly = false } = {}) =>
 
 const PRODUCTIONS = ['name', 'ncName', 'qName', 'nmToken', 'nmTokens'];
 
+// Real tag/attribute vocabularies are short. validate but dont cache
+const MAX_CACHED_LENGTH = 256;
+
 /**
  * Returns a memoized boolean validator function for a single production,
  * with opts fixed at creation time.
@@ -37087,11 +37097,13 @@ const createValidator = (production, { xmlVersion = '1.0', asciiOnly = false, ma
   let cache = new Map();
 
   const validator = (str) => {
+    if (typeof str !== 'string') return false; // never becomes a cache key
+
     const cached = cache.get(str);
     if (cached !== undefined) return cached;
 
     const result = regex.test(str);
-    if (cache.size < maxCacheSize) cache.set(str, result);
+    if (cache.size < maxCacheSize && str.length <= MAX_CACHED_LENGTH) cache.set(str, result);
     return result;
   };
 
@@ -39134,8 +39146,9 @@ const HTML_PATTERNS = [
   {
     id: 'html-inline-event-handler',
     description: 'Inline event handler attributes: onclick=, onerror=, onload=, etc.',
-    // \bon ensures we match a word boundary so "phonetic=" is not caught
-    pattern: /\bon\w{1,30}\s*=/i,
+    // Attribute position only: start of input, whitespace, `/`, a closing quote, or an entity for one.
+    // `\b` alone also matches after `?`/`&` in URLs.
+    pattern: /(?:^|[\s"'/<]|&(?:quot|apos|sol);?)on\w{1,30}\s*=/i,
   },
   {
     id: 'html-entity-obfuscated-script',
@@ -39319,12 +39332,13 @@ const SVG_PATTERNS = [
   {
     id: 'svg-event-handler',
     description: 'SVG-specific event handler attributes: onload=, onerror=, onactivate=, etc.',
-    pattern: /\bon(?:load|error|activate|begin|end|repeat|focus|blur|click|mouse\w{1,20}|key\w{1,20})\s*=/i,
+    // Attribute position only, including &quot; &apos; &sol; before on*=.
+    pattern: /(?:^|[\s"'/<]|&(?:quot|apos|sol);?)on(?:load|error|activate|begin|end|repeat|focus|blur|click|mouse\w{1,20}|key\w{1,20})\s*=/i,
   },
   {
     id: 'svg-handler-generic',
     description: 'Generic on* handler catch-all for SVG attributes',
-    pattern: /\bon\w{1,30}\s*=/i,
+    pattern: /(?:^|[\s"'/<]|&(?:quot|apos|sol);?)on\w{1,30}\s*=/i,
   },
   {
     id: 'svg-filter-feimage',
@@ -41491,6 +41505,7 @@ function getRawContent(arr, options, depth = 0) {
         const tagName = propName(item);
 
         if (tagName === options.textNodeName) {
+            if (item[tagName] === undefined || item[tagName] === null) continue;
             // Raw text content - NO processing, NO entity replacement
             content += valToStr(item[tagName]);
         } else if (tagName === options.cdataPropName) {
@@ -41722,7 +41737,7 @@ function Builder(options) {
  * Returns '1.0' if no declaration is found.
  */
 function detectXmlVersionFromObj(jObj, options) {
-  const decl = jObj['?xml'];
+  const decl = jObj && jObj['?xml'];
   if (decl && typeof decl === 'object') {
     // attributesGroupName path e.g. { '$$': { '@_version': '1.1' } }
     if (options.attributesGroupName && decl[options.attributesGroupName]) {
@@ -41740,7 +41755,7 @@ Builder.prototype.build = function (jObj) {
   if (this.options.preserveOrder) {
     return toXml(jObj, this.options);
   } else {
-    if (Array.isArray(jObj) && this.options.arrayNodeName && this.options.arrayNodeName.length > 1) {
+    if (Array.isArray(jObj) && this.options.arrayNodeName) {
       jObj = {
         [this.options.arrayNodeName]: jObj
       };
@@ -41772,11 +41787,16 @@ Builder.prototype.j2x = function (jObj, level, matcher, qNameValidator) {
     // Special keys (textNodeName, cdataPropName, commentPropName, attributeNamePrefix,
     // attributesGroupName, "?" PI tags) are exempt — they are builder-internal conventions,
     // not user-supplied XML names.
+    // A prefixed key is an attribute only if its value can be written as one.
+    // Objects (including Date) and arrays are written as tags, so check them as tag names.
+    const value = jObj[key];
+    const canBeAttribute = value === null || typeof value !== 'object';
+
     const isSpecialKey = key === this.options.textNodeName
       || key === this.options.cdataPropName
       || key === this.options.commentPropName
       || (this.options.attributesGroupName && key === this.options.attributesGroupName)
-      || this.isAttribute(key);
+      || (canBeAttribute && this.isAttribute(key));
     //|| key[0] === '?';
 
     const resolvedKey = isSpecialKey
@@ -41840,9 +41860,12 @@ Builder.prototype.j2x = function (jObj, level, matcher, qNameValidator) {
       for (let j = 0; j < arrLen; j++) {
         const item = jObj[key][j];
         if (typeof item === 'undefined') ; else if (item === null) {
-          if (resolvedKey[0] === "?") val += this.indentate(level) + '<' + resolvedKey + '?' + this.tagEndChar;
-          else val += this.indentate(level) + '<' + resolvedKey + '/' + this.tagEndChar;
-        } else if (typeof item === 'object') {
+          // Keep null entries in array order
+          const nullTag = this.indentate(level) + '<' + resolvedKey
+            + (resolvedKey[0] === "?" ? '?' : '/') + this.tagEndChar;
+          if (this.options.oneListGroup) val += nullTag;
+          else listTagVal += nullTag;
+        } else if (typeof item === 'object' && !(item instanceof Date)) {
           if (this.options.oneListGroup) {
             // Push tag to matcher before recursive call
             matcher.push(resolvedKey);
@@ -41893,9 +41916,12 @@ Builder.prototype.j2x = function (jObj, level, matcher, qNameValidator) {
         const Ks = Object.keys(jObj[key]);
         const L = Ks.length;
         for (let j = 0; j < L; j++) {
+          const attrValue = jObj[key][Ks[j]];
+          if (attrValue == null) continue;
+
           // Resolve attribute names inside attributesGroupName
           const resolvedAttr = resolveName(Ks[j], true, this.options, matcher, qNameValidator);
-          attrStr += this.buildAttrPairStr(resolvedAttr, valToStr(jObj[key][Ks[j]]), isCurrentStopNode);
+          attrStr += this.buildAttrPairStr(resolvedAttr, valToStr(attrValue), isCurrentStopNode);
         }
       } else {
         val += this.processTextOrObjNode(jObj[key], resolvedKey, level, matcher, qNameValidator);
@@ -41997,7 +42023,8 @@ Builder.prototype.buildRawContent = function (obj, depth = 0) {
 
   // Check if this is a stopNode data from parser: { "#text": "raw xml", "@_attr": "val" }
   if (obj[this.options.textNodeName] !== undefined) {
-    return obj[this.options.textNodeName]; // Return raw text without encoding
+    const text = obj[this.options.textNodeName];
+    return text === null ? '' : valToStr(text); // Return raw text without encoding
   }
 
   // Build raw XML from nested structure
@@ -42011,6 +42038,11 @@ Builder.prototype.buildRawContent = function (obj, depth = 0) {
     if (this.options.attributesGroupName && key === this.options.attributesGroupName) continue;
 
     const value = obj[key];
+    if (value === undefined) continue;
+    if (value === null && key !== this.options.textNodeName) {
+      content += `<${key}/>`;
+      continue;
+    }
 
     if (key === this.options.textNodeName) {
       content += value; // Raw text
@@ -121255,31 +121287,12 @@ function partialMatch(patterns, itemPath) {
     return patterns.some(x => !x.negate && x.partialMatch(itemPath));
 }
 
-const balanced = (a, b, str) => {
-    const ma = a instanceof RegExp ? maybeMatch(a, str) : a;
-    const mb = b instanceof RegExp ? maybeMatch(b, str) : b;
-    const r = ma !== null && mb != null && range$1(ma, mb, str);
-    return (r && {
-        start: r[0],
-        end: r[1],
-        pre: str.slice(0, r[0]),
-        body: str.slice(r[0] + ma.length, r[1]),
-        post: str.slice(r[1] + mb.length),
-    });
-};
-const maybeMatch = (reg, str) => {
-    const m = str.match(reg);
-    return m ? m[0] : null;
-};
 const range$1 = (a, b, str) => {
     let begs, beg, left, right = undefined, result;
     let ai = str.indexOf(a);
     let bi = str.indexOf(b, ai + 1);
     let i = ai;
     if (ai >= 0 && bi > 0) {
-        if (a === b) {
-            return [ai, bi];
-        }
         begs = [];
         left = str.length;
         while (i >= 0 && !result) {
@@ -121309,16 +121322,18 @@ const range$1 = (a, b, str) => {
     return result;
 };
 
-const escSlash = '\0SLASH' + Math.random() + '\0';
-const escOpen = '\0OPEN' + Math.random() + '\0';
-const escClose = '\0CLOSE' + Math.random() + '\0';
-const escComma = '\0COMMA' + Math.random() + '\0';
-const escPeriod = '\0PERIOD' + Math.random() + '\0';
+const escSlash = '\0SLASH' + Math.random().toFixed(16) + '\x01';
+const escOpen = '\0OPEN' + Math.random().toFixed(16) + '\x01';
+const escClose = '\0CLOSE' + Math.random().toFixed(16) + '\x01';
+const escComma = '\0COMMA' + Math.random().toFixed(16) + '\x01';
+const escPeriod = '\0PERIOD' + Math.random().toFixed(16) + '\x01';
+const escRewrittenClose = '\0RCLOS' + Math.random().toFixed(16) + '\x01';
 const escSlashPattern = new RegExp(escSlash, 'g');
 const escOpenPattern = new RegExp(escOpen, 'g');
 const escClosePattern = new RegExp(escClose, 'g');
 const escCommaPattern = new RegExp(escComma, 'g');
 const escPeriodPattern = new RegExp(escPeriod, 'g');
+const escRewrittenClosePattern = new RegExp(escRewrittenClose, 'g');
 const slashPattern = /\\\\/g;
 const openPattern = /\\{/g;
 const closePattern = /\\}/g;
@@ -121354,10 +121369,30 @@ const EXPANSION_MAX_DEPTH = 1_000;
 // seconds to produce two results. `EXPANSION_MAX_REWRITES` bounds how many
 // times the scan may restart. Real `{a},b}` input needs a handful.
 const EXPANSION_MAX_REWRITES = 1_000;
+// `EXPANSION_MAX_STEPS` bounds the work one `expand` call does, which `max`,
+// `maxLength` and `maxDepth` don't: nested sets are rescanned at every level
+// and chained groups each rebuild up to `max` results, so 2KB of input could
+// block the event loop for over 30 seconds. Each character scanned, result
+// built and sequence value generated is a step, and each `expand_` call costs
+// `CALL_STEPS` more. Past the budget, the set being expanded and everything
+// after it stay literal. A glob needs a few hundred steps, and nesting all the
+// way to `EXPANSION_MAX_DEPTH` about 4M.
+const EXPANSION_MAX_STEPS = 20_000_000;
+// What one `expand_` call costs on top of what it scans and builds. Setting
+// one up takes about as long as scanning 16 characters, and a set whose
+// results are wrapped to be expanded again makes one call per result, each
+// scanning and building next to nothing: 64KB of
+// `('{{' + ','.repeat(316) + '}{' + ','.repeat(316) + '}}').repeat(n)` made
+// 4M such calls, which spent the budget three times as slowly as anything
+// else.
+const CALL_STEPS = 16;
 function numeric(str) {
     return !isNaN(str) ? parseInt(str, 10) : str.charCodeAt(0);
 }
 function escapeBraces(str) {
+    if (str.indexOf('\\') === -1) {
+        return str;
+    }
     return str
         .replace(slashPattern, escSlash)
         .replace(openPattern, escOpen)
@@ -121366,10 +121401,14 @@ function escapeBraces(str) {
         .replace(periodPattern, escPeriod);
 }
 function unescapeBraces(str) {
+    if (str.indexOf('\0') === -1) {
+        return str;
+    }
     return str
         .replace(escSlashPattern, '\\')
         .replace(escOpenPattern, '{')
         .replace(escClosePattern, '}')
+        .replace(escRewrittenClosePattern, '}')
         .replace(escCommaPattern, ',')
         .replace(escPeriodPattern, '.');
 }
@@ -121379,12 +121418,226 @@ function pushAll(target, items) {
         target.push(items[i]);
     }
 }
+// The length `str` will have once unescaped, which is what `maxLength` bounds.
+// Each sentinel stands for one character but is about 25 long, so counting it
+// as is truncated escaped input far below the limit. A string can only hold a
+// sentinel if escaping or the rewrite put one in; otherwise its length is
+// taken as is, since searching it would flatten every concatenated result.
+function unescapedLength(str, budget) {
+    return budget.escaped || budget.rewrote ?
+        unescapeBraces(str).length
+        : str.length;
+}
+// `balanced`, run on `masked` (see `maskUnmatchedOpens`), sliced from `str`
+// and charged for the characters it walks: up to the group's `}`, or the
+// whole string when there is no match or unmatched `{` come first, which
+// `unmatched` then flags for masking. Once a call overdraws the budget, it
+// and every later one return undefined, so the rest stays literal.
+function balancedWithBudget(str, masked, budget) {
+    if (budget.remaining < 0) {
+        return undefined;
+    }
+    const r = range$1('{', '}', masked);
+    const unmatched = r !== undefined && masked.indexOf('{') < r[0];
+    budget.remaining -= r && !unmatched ? r[1] + 1 : str.length;
+    if (!r || budget.remaining < 0) {
+        return undefined;
+    }
+    return {
+        end: r[1],
+        pre: str.slice(0, r[0]),
+        body: str.slice(r[0] + 1, r[1]),
+        post: str.slice(r[1] + 1),
+        unmatched,
+    };
+}
+// `masked` with every `{` that has no matching `}` swapped for a `\0`, which
+// keeps the length, so a scan of it still lines up with the string it was
+// made from. Such a `{` is literal either way, but `balanced` only learns that
+// one is unmatched by reading to the end of the string, so with one at the
+// head of every group (`'{a,{b,c}'.repeat(n)`) each scan read the rest of the
+// input. That was quadratic, and once the step budget charged for it, it ran
+// out partway through and left the rest literal. A scan of the masked copy
+// stops at the group's `}`. It is one pass, charged as such.
+function maskUnmatchedOpens(masked, budget) {
+    budget.remaining -= masked.length;
+    const open = [];
+    for (let i = 0; i < masked.length; i++) {
+        const c = masked.charCodeAt(i);
+        if (c === 0x7b) {
+            open.push(i);
+        }
+        else if (c === 0x7d && open.length) {
+            open.pop();
+        }
+    }
+    let out = '';
+    let last = 0;
+    for (let i = 0; i < open.length; i++) {
+        const at = open[i];
+        out += masked.slice(last, at) + '\0';
+        last = at + 1;
+    }
+    return out + masked.slice(last);
+}
+// Whether `str` has a `,` not followed by another `,`, with a `}` after it on
+// the same line - what `/,(?!,).*\}/.test(str)` asks, answered in one pass from
+// the end. The regex tries every `,` and backtracks through the rest of its
+// line from each, which is quadratic, and the `{a},b}` rewrite asks again on
+// every pass. Like a scan, it is charged for the whole string and refused if
+// that overdraws the budget.
+function commaSetFollows(str, budget) {
+    budget.remaining -= str.length;
+    if (budget.remaining < 0) {
+        return false;
+    }
+    // Whether a `}` follows the current position before the line ends
+    let close = false;
+    for (let i = str.length - 1; i >= 0; i--) {
+        const c = str.charCodeAt(i);
+        if (c === 0x7d) {
+            close = true;
+        }
+        else if (c === 0x0a || c === 0x0d || c === 0x2028 || c === 0x2029) {
+            // A line terminator, which `.` does not match
+            close = false;
+        }
+        else if (c === 0x2c && close && str.charCodeAt(i + 1) !== 0x2c) {
+            return true;
+        }
+    }
+    return false;
+}
+const numericSequencePattern = /^[-+]?\d+\.\.[-+]?\d+(?:\.\.[-+]?\d+)?$/;
+const alphaSequencePattern = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.[-+]?\d+)?$/;
+// Inspect the body of a group that is neither a sequence nor a comma set
+// (so `body` has balanced braces and no `,`), charged against `budget`:
+// - `'topLevelSeq'`: `body` has a top-level `..` not directly before `}`
+//   (including a `}` escaped by the `{a},b}` rewrite). In bash's
+//   `brace_gobbler`, such a group closes at its own `}` and stays literal
+//   along with anything nested in it.
+// - `'nestedSeq'`: no top-level `..`, and `body` holds a nested valid
+//   sequence reachable within `maxInnerDepth` (not preceded by `$` and not
+//   inside an enclosing group whose own body has a top-level `..`).
+// - `'none'`: neither, so the group cannot expand anything inside it.
+function scanLiteralBody(body, maxInnerDepth, budget) {
+    if (body.indexOf('..') === -1) {
+        return 'none';
+    }
+    budget.remaining -= body.length;
+    if (budget.remaining < 0) {
+        // Budget exhausted; caller checks `budget.remaining < 0` before using this.
+        return 'none';
+    }
+    const frames = [];
+    let hasNested = false;
+    for (let i = 0; i < body.length; i++) {
+        const c = body.charCodeAt(i);
+        if (c === 0x7b) {
+            const top = frames[frames.length - 1];
+            if (top) {
+                top.hasChild = true;
+            }
+            frames.push({
+                start: i,
+                dollar: i > 0 && body.charCodeAt(i - 1) === 0x24,
+                hasChild: false,
+                hasSeqDots: false,
+                hasValid: false,
+            });
+        }
+        else if (c === 0x7d) {
+            const frame = frames.pop();
+            // `body` has balanced braces, so `frames` is non-empty here.
+            /* c8 ignore start */
+            if (!frame) {
+                continue;
+            }
+            /* c8 ignore stop */
+            const frameDepth = frames.length + 1;
+            let expands = false;
+            if (!frame.dollar) {
+                if (frame.hasChild) {
+                    expands = !frame.hasSeqDots && frame.hasValid;
+                }
+                else if (frame.hasSeqDots && frameDepth <= maxInnerDepth) {
+                    const inner = body.slice(frame.start + 1, i);
+                    expands =
+                        numericSequencePattern.test(inner) ||
+                            alphaSequencePattern.test(inner);
+                }
+            }
+            if (expands) {
+                const parent = frames[frames.length - 1];
+                if (parent) {
+                    parent.hasValid = true;
+                }
+                else {
+                    hasNested = true;
+                }
+            }
+        }
+        else if (c === 0x2e && body.charCodeAt(i + 1) === 0x2e) {
+            const top = frames[frames.length - 1];
+            if (!top) {
+                if (i + 2 < body.length &&
+                    !body.startsWith(escRewrittenClose, i + 2)) {
+                    return 'topLevelSeq';
+                }
+            }
+            else if (body.charCodeAt(i + 2) !== 0x7d &&
+                !body.startsWith(escRewrittenClose, i + 2)) {
+                top.hasSeqDots = true;
+            }
+        }
+    }
+    return hasNested ? 'nestedSeq' : 'none';
+}
+// Bash closes a group at a later `}` when a top-level `,` or `..` (not
+// directly before `}`) comes first (`{a}..{1..2}}`). Returns the index of that
+// `}`, or -1 if none is found. Charged for the prefix scanned; overdrawing
+// leaves `budget.remaining` negative so the caller keeps the rest literal.
+function runsPast(str, budget) {
+    const limit = Math.min(str.length, budget.remaining + 1);
+    let depth = 0;
+    let separated = false;
+    for (let i = 0; i < limit; i++) {
+        const c = str.charCodeAt(i);
+        if (c === 0x7b) {
+            depth++;
+        }
+        else if (c === 0x7d) {
+            if (depth > 0) {
+                depth--;
+            }
+            else if (separated) {
+                budget.remaining -= i + 1;
+                return i;
+            }
+        }
+        else if (depth === 0) {
+            if (c === 0x2c ||
+                (c === 0x2e &&
+                    str.charCodeAt(i + 1) === 0x2e &&
+                    str.charCodeAt(i + 2) !== 0x7d &&
+                    !str.startsWith(escRewrittenClose, i + 2))) {
+                separated = true;
+            }
+        }
+    }
+    budget.remaining -= str.length;
+    return -1;
+}
 /**
  * Basically just str.split(","), but handling cases
  * where we have nested braced sections, which should be
  * treated as individual members, like {a,{b,c},d}
+ *
+ * Returns `undefined` if the step budget runs out before the whole set is
+ * split, since splitting what is left on every comma would tear apart the
+ * nested sets it still holds.
  */
-function parseCommaParts(str) {
+function parseCommaParts(str, budget) {
     const parts = [];
     // Walk the brace groups iteratively. Recursing on `post` once per group let a
     // chain of them exhaust the stack - the parsing-side counterpart to
@@ -121394,7 +121647,11 @@ function parseCommaParts(str) {
     // The part the next chunk continues
     let carry = '';
     for (;;) {
-        const m = balanced('{', '}', str);
+        // A set's body holds no unmatched `{`, so there is nothing to mask.
+        const m = balancedWithBudget(str, str, budget);
+        if (budget.remaining < 0) {
+            return undefined;
+        }
         if (!m) {
             const tail = str.split(',');
             tail[0] = carry + tail[0];
@@ -121414,11 +121671,23 @@ function parseCommaParts(str) {
         str = post;
     }
 }
+// An option that is left out, or that is NaN, gets its default. Every
+// comparison against NaN is false, so a NaN bound would never be reached:
+// `{ maxSteps: NaN }` let 15KB of input block the event loop for 16 seconds,
+// and `{ maxDepth: NaN }` overflowed the stack again (CVE-2026-102278). Pass
+// `Infinity` to lift a bound.
+function bound(value, fallback) {
+    return value === undefined || isNaN(value) ? fallback : value;
+}
 function expand(str, options = {}) {
     if (!str) {
         return [];
     }
-    const { max = EXPANSION_MAX, maxLength = EXPANSION_MAX_LENGTH, maxDepth = EXPANSION_MAX_DEPTH, maxRewrites = EXPANSION_MAX_REWRITES, } = options;
+    const max = bound(options.max, EXPANSION_MAX);
+    const maxLength = bound(options.maxLength, EXPANSION_MAX_LENGTH);
+    const maxDepth = bound(options.maxDepth, EXPANSION_MAX_DEPTH);
+    const maxRewrites = bound(options.maxRewrites, EXPANSION_MAX_REWRITES);
+    const maxSteps = bound(options.maxSteps, EXPANSION_MAX_STEPS);
     // I don't know why Bash 4.3 does this, but it does.
     // Anything starting with {} will have the first two bytes preserved
     // but *only* at the top level, so {},a}b will not expand to anything,
@@ -121428,7 +121697,21 @@ function expand(str, options = {}) {
     if (str.slice(0, 2) === '{}') {
         str = '\\{\\}' + str.slice(2);
     }
-    return expand_(escapeBraces(str), max, maxLength, maxDepth, 0, maxRewrites, true).map(unescapeBraces);
+    const escaped = escapeBraces(str);
+    const budget = {
+        remaining: maxSteps,
+        rewrote: false,
+        escaped: escaped !== str,
+    };
+    const out = expand_(escaped, max, maxLength, maxDepth, 0, maxRewrites, budget, true);
+    // A sentinel can only come from escaping or from the `{a},b}` rewrite (input
+    // cannot hold one, since each has a random part), and every result is built
+    // from the escaped string, braces, commas and sequence values, so with
+    // neither there is nothing to unescape.
+    if (escaped === str && !budget.rewrote) {
+        return out;
+    }
+    return out.map(unescapeBraces);
 }
 function embrace(str) {
     return '{' + str + '}';
@@ -121446,30 +121729,63 @@ function gte(i, y) {
 // number of results at `max` and the total number of characters at `maxLength`.
 // This is the one place output grows, so bounding it here keeps the single
 // accumulator - and therefore memory - flat regardless of how many brace groups
-// are combined (CVE-2026-14257).
-function combine(acc, pre, values, max, maxLength, dropEmpties) {
+// are combined (CVE-2026-14257). Each result built is a step, since `max` and
+// `maxLength` bound one combination, not how many brace groups are combined.
+// Once a string can hold a sentinel, its length is no longer its output length,
+// and measuring `acc` again for every brace group would be quadratic. So from
+// then on the output length of each result is pushed onto `lengths`, and is
+// read back from `accLengths` when `acc` is combined in turn. A string in `acc`
+// that has none there was built before any sentinel could be in it.
+function combine(acc, accLengths, pre, values, max, maxLength, dropEmpties, budget, lengths = []) {
     const out = [];
     let length = 0;
-    for (let a = 0; a < acc.length; a++) {
-        for (let v = 0; v < values.length; v++) {
+    // Bash drops empty results at the top level, and they don't count against
+    // `max`, so `max` bounds the number of *kept* results. Only an empty
+    // `acc[a] + pre` can make one, so for those the empty values are skipped
+    // without being visited. Visiting them one at a time let a set of empties
+    // cost `acc.length * values.length` while keeping nothing.
+    let nonEmpty;
+    const measure = budget.escaped || budget.rewrote;
+    const preLength = unescapedLength(pre, budget);
+    // The output length of each value, measured the first time it is used rather
+    // than once for every prefix it is combined with.
+    const valueLengths = [];
+    const nonEmptyLengths = [];
+    outer: for (let a = 0; a < acc.length; a++) {
+        const prefix = acc[a] + pre;
+        const prefixLength = measure ?
+            (accLengths[a] ?? acc[a].length) + preLength
+            : prefix.length;
+        let vs = values;
+        let vLengths = valueLengths;
+        if (dropEmpties && !prefix) {
+            if (!nonEmpty)
+                nonEmpty = values.filter(v => v);
+            vs = nonEmpty;
+            vLengths = nonEmptyLengths;
+        }
+        for (let v = 0; v < vs.length; v++) {
             if (out.length >= max)
-                return out;
-            const expansion = acc[a] + pre + values[v];
-            // Bash drops empty results at the top level. Skip them before they count
-            // against `max`, so `max` bounds the number of *kept* results.
-            if (dropEmpties && !expansion)
-                continue;
-            if (length + expansion.length > maxLength)
-                return out;
-            out.push(expansion);
-            length += expansion.length;
+                break outer;
+            const value = vs[v];
+            const valueLength = measure ?
+                (vLengths[v] ??= unescapeBraces(value).length)
+                : value.length;
+            const expansionLength = prefixLength + valueLength;
+            if (length + expansionLength > maxLength)
+                break outer;
+            out.push(prefix + value);
+            if (measure)
+                lengths.push(expansionLength);
+            length += expansionLength;
         }
     }
+    budget.remaining -= out.length;
     return out;
 }
 // The expansion values of a single numeric (`1..5`) or alphabetic (`a..e..2`)
-// sequence body.
-function expandSequence(body, isAlphaSequence, max, maxLength) {
+// sequence body, or `undefined` if the step budget runs out generating them.
+function expandSequence(body, isAlphaSequence, max, maxLength, budget) {
     const n = body.split(/\.\./);
     const N = [];
     // A sequence body always splits into two or three parts, but the compiler
@@ -121491,9 +121807,22 @@ function expandSequence(body, isAlphaSequence, max, maxLength) {
         incr *= -1;
         test = gte;
     }
-    const pad = n.some(isPadded);
+    // Like Bash, only the endpoints set the width: `{1..10..02}` is `1 3 5 7 9`.
+    const pad = isPadded(n[0]) || isPadded(n[1]);
+    // A padded value is built a character at a time to `width`, which the input
+    // sets, so it costs one step per character: 64KB of
+    // `('{' + '0'.repeat(100) + '..99999}').repeat(n)` took 7 seconds charged
+    // one step per value.
+    const cost = pad ? width : 1;
     let length = 0;
     for (let i = x; test(i, y) && N.length < max; i += incr) {
+        // Each value is a step. `max` and `maxLength` bound one sequence, but a
+        // chain of them still generated up to `max` values each, however few
+        // combining could keep.
+        budget.remaining -= cost;
+        if (budget.remaining < 0) {
+            return undefined;
+        }
         let c;
         if (isAlphaSequence) {
             c = String.fromCharCode(i);
@@ -121523,7 +121852,9 @@ function expandSequence(body, isAlphaSequence, max, maxLength) {
     }
     return N;
 }
-function expand_(str, max, maxLength, maxDepth, depth, maxRewrites, isTop) {
+function expand_(str, max, maxLength, maxDepth, depth, maxRewrites, budget, isTop) {
+    // An overdraft here makes the first scan refuse, so `str` stays literal.
+    budget.remaining -= CALL_STEPS;
     // Too deeply nested to keep following: treat the rest as literal, the same
     // way a group that cannot expand is already handled. Truncating rather than
     // throwing keeps `expand` total, matching `max` and `maxLength`.
@@ -121537,6 +121868,7 @@ function expand_(str, max, maxLength, maxDepth, depth, maxRewrites, isTop) {
     // longer overflow the stack, and leaves a single accumulator whose size
     // `maxLength` bounds directly (CVE-2026-14257).
     let acc = [''];
+    let accLengths = [];
     // Bash drops empty results, but only when the *first* top-level group is a
     // comma set - a sequence like `{a..\}` may legitimately yield ''. The drop
     // is on the final strings, so it is applied to whichever `combine` produces
@@ -121546,57 +121878,167 @@ function expand_(str, max, maxLength, maxDepth, depth, maxRewrites, isTop) {
     let rewrites = 0;
     let dropEmpties = false;
     let firstGroup = true;
+    // `str` with its unmatched `{` masked, once a scan has run into them
+    let masked = str;
+    // Each suffix check stays false for every later tail once it fails once.
+    let noCommaSet = false;
+    let noRunsPast = false;
+    // Literal text joined onto the next prefix, as in `{a}{1..3}`.
+    let pending = '';
     for (;;) {
-        const m = balanced('{', '}', str);
-        // No brace set left: the rest of the string is literal.
+        const m = balancedWithBudget(str, masked, budget);
+        // No brace set left, or no step budget left to look for one: the rest of
+        // the string is literal.
         if (!m) {
-            return combine(acc, str, [''], max, maxLength, dropEmpties);
+            const tail = pending + str;
+            return combine(acc, accLengths, tail, [''], max, maxLength, dropEmpties, budget);
+        }
+        if (m.unmatched) {
+            masked = maskUnmatchedOpens(masked, budget);
         }
         // no need to expand pre, since it is guaranteed to be free of brace-sets
-        const pre = m.pre;
-        if (/\$$/.test(pre)) {
-            acc = combine(acc, pre + '{' + m.body + '}', [''], max, maxLength, dropEmpties && !m.post.length);
+        const pre = pending + m.pre;
+        // This set and the rest of the string, literal: for a set that cannot
+        // expand, and for one the step budget runs out on. Once it is overdrawn,
+        // every set still being expanded, at every level, stays literal like this -
+        // otherwise each level above would go on combining, and wrapping and
+        // expanding again, results the budget was too small for.
+        const literal = () => combine(acc, accLengths, pre + '{' + m.body + '}' + m.post, [''], max, maxLength, dropEmpties, budget);
+        // Test `m.pre`, not `pre`: `pre` carries every literal group so far.
+        if (/\$$/.test(m.pre)) {
+            pending = '';
+            const lengths = [];
+            acc = combine(acc, accLengths, pre + '{' + m.body + '}', [''], max, maxLength, dropEmpties && !m.post.length, budget, lengths);
+            accLengths = lengths;
             firstGroup = false;
             if (!m.post.length)
                 break;
             str = m.post;
+            masked = masked.slice(m.end + 1);
             continue;
         }
-        const isNumericSequence = /^-?\d+\.\.-?\d+(?:\.\.-?\d+)?$/.test(m.body);
-        const isAlphaSequence = /^[a-zA-Z]\.\.[a-zA-Z](?:\.\.-?\d+)?$/.test(m.body);
+        const isNumericSequence = numericSequencePattern.test(m.body);
+        const isAlphaSequence = alphaSequencePattern.test(m.body);
         const isSequence = isNumericSequence || isAlphaSequence;
         const isOptions = m.body.indexOf(',') >= 0;
         if (!isSequence && !isOptions) {
-            // {a},b}
-            if (rewrites < maxRewrites && m.post.match(/,(?!,).*\}/)) {
-                rewrites++;
-                str = m.pre + '{' + m.body + escClose + m.post;
-                isTop = true;
+            const bodyInfo = scanLiteralBody(m.body, maxDepth - depth, budget);
+            if (budget.remaining < 0) {
+                return literal();
+            }
+            // {a},b}, and a group bash would close later than this `}`. A body that
+            // already has a top-level `..` (not directly before `}`) closes at its
+            // own `}` in bash, so it skips both checks.
+            if (m.post.length && bodyInfo !== 'topLevelSeq') {
+                if (!noCommaSet && rewrites < maxRewrites) {
+                    if (commaSetFollows(m.post, budget)) {
+                        rewrites++;
+                        budget.rewrote = true;
+                        str = m.pre + '{' + m.body + escRewrittenClose + m.post;
+                        // Taking a `}` away never gives an unmatched `{` a partner, so what
+                        // is masked stays unmatched. The `{` it closed can be left without
+                        // one, and the next scan masks it.
+                        masked =
+                            masked.slice(0, m.end) +
+                                escRewrittenClose +
+                                masked.slice(m.end + 1);
+                        isTop = true;
+                        continue;
+                    }
+                    if (budget.remaining < 0) {
+                        return literal();
+                    }
+                    noCommaSet = true;
+                }
+                if (!noRunsPast) {
+                    const past = runsPast(m.post, budget);
+                    if (budget.remaining < 0) {
+                        return literal();
+                    }
+                    if (past >= 0) {
+                        firstGroup = false;
+                        pending = pre + '{' + m.body + '}' + m.post.slice(0, past + 1);
+                        str = m.post.slice(past + 1);
+                        masked = masked.slice(m.end + 1 + past + 1);
+                        continue;
+                    }
+                    noRunsPast = true;
+                }
+            }
+            // The group is not a set or a sequence, but bash still expands valid
+            // sequences nested in it and keeps its braces: {a{1..2}} ==> {a1} {a2}.
+            // A body with a top-level `..` stays literal, as {{1..2}..3} does in
+            // bash. Only recurse when `scanLiteralBody` found an expandable nested
+            // sequence, so deep nests with no valid sequence aren't rescanned at
+            // every level.
+            if (bodyInfo === 'nestedSeq') {
+                const inner = expand_(m.body, max, maxLength, maxDepth, depth + 1, maxRewrites, budget, false);
+                // The step budget ran out expanding the body.
+                if (budget.remaining < 0) {
+                    return literal();
+                }
+                pending = '';
+                firstGroup = false;
+                const lengths = [];
+                const next = combine(acc, accLengths, pre, inner.map(embrace), max, maxLength, dropEmpties && !m.post.length, budget, lengths);
+                // The step budget ran out combining the body's results in.
+                if (budget.remaining < 0) {
+                    return literal();
+                }
+                acc = next;
+                accLengths = lengths;
+                if (!m.post.length)
+                    break;
+                str = m.post;
+                masked = masked.slice(m.end + 1);
                 continue;
             }
-            // Nothing here expands, so the whole remaining string is literal.
-            return combine(acc, pre + '{' + m.body + '}' + m.post, [''], max, maxLength, dropEmpties);
+            // Nothing in this group expands, but the groups after it still can.
+            firstGroup = false;
+            pending = pre + '{' + m.body + '}';
+            str = m.post;
+            masked = masked.slice(m.end + 1);
+            continue;
         }
+        pending = '';
         if (firstGroup) {
             dropEmpties = isTop && !isSequence;
             firstGroup = false;
         }
         let values;
         if (isSequence) {
-            values = expandSequence(m.body, isAlphaSequence, max, maxLength);
+            values = expandSequence(m.body, isAlphaSequence, max, maxLength, budget);
+            if (!values) {
+                return literal();
+            }
         }
         else {
-            let n = parseCommaParts(m.body);
+            let n = parseCommaParts(m.body, budget);
+            // The step budget ran out partway through the set.
+            if (!n) {
+                return literal();
+            }
             if (n.length === 1 && n[0] !== undefined) {
                 // x{{a,b}}y ==> x{a}y x{b}y
-                n = expand_(n[0], max, maxLength, maxDepth, depth + 1, maxRewrites, false).map(embrace);
+                n = expand_(n[0], max, maxLength, maxDepth, depth + 1, maxRewrites, budget, false).map(embrace);
+                // The step budget ran out expanding the set's only part.
+                if (budget.remaining < 0) {
+                    return literal();
+                }
                 //XXX is this necessary? Can't seem to hit it in tests.
                 /* c8 ignore start */
                 if (n.length === 1) {
-                    acc = combine(acc, pre + n[0], [''], max, maxLength, dropEmpties && !m.post.length);
+                    const lengths = [];
+                    const next = combine(acc, accLengths, pre + n[0], [''], max, maxLength, dropEmpties && !m.post.length, budget, lengths);
+                    if (budget.remaining < 0) {
+                        return literal();
+                    }
+                    acc = next;
+                    accLengths = lengths;
                     if (!m.post.length)
                         break;
                     str = m.post;
+                    masked = masked.slice(m.end + 1);
                     continue;
                 }
                 /* c8 ignore stop */
@@ -121615,24 +122057,36 @@ function expand_(str, max, maxLength, maxDepth, depth, maxRewrites, isTop) {
             values = [];
             let valuesLength = 0;
             outer: for (let j = 0; j < n.length; j++) {
-                const expanded = expand_(n[j], max, maxLength, maxDepth, depth + 1, maxRewrites, false);
+                const expanded = expand_(n[j], max, maxLength, maxDepth, depth + 1, maxRewrites, budget, false);
+                // The step budget ran out expanding a member.
+                if (budget.remaining < 0) {
+                    return literal();
+                }
                 for (let k = 0; k < expanded.length; k++) {
                     const v = expanded[k];
                     if (dropsEmpties && !v)
                         continue;
-                    if (values.length >= max ||
-                        valuesLength + v.length > maxLength) {
+                    const vLength = unescapedLength(v, budget);
+                    if (values.length >= max || valuesLength + vLength > maxLength) {
                         break outer;
                     }
                     values.push(v);
-                    valuesLength += v.length;
+                    valuesLength += vLength;
                 }
             }
         }
-        acc = combine(acc, pre, values, max, maxLength, dropEmpties && !m.post.length);
+        const lengths = [];
+        const next = combine(acc, accLengths, pre, values, max, maxLength, dropEmpties && !m.post.length, budget, lengths);
+        // The step budget ran out combining the set's values in.
+        if (budget.remaining < 0) {
+            return literal();
+        }
+        acc = next;
+        accLengths = lengths;
         if (!m.post.length)
             break;
         str = m.post;
+        masked = masked.slice(m.end + 1);
     }
     return acc;
 }
