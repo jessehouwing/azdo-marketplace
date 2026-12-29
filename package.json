@@ -70,7 +70,7 @@
   "optionalDependencies": {
     "@rollup/rollup-linux-x64-gnu": "^5.2.1",
     "@rollup/rollup-win32-x64-gnu": "^4.68.7",
-    "@rollup/rollup-win32-x64-msvc": "^4.68.7"
+    "@rollup/rollup-win32-x64-msvc": "^5.2.1"
   },
   "overrides": {
     "msalv1": {
